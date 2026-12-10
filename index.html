@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Horde Lord</title>
-<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. A reverse Vampire Survivors, horde idle roguelite.">
+<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. Includes a branching passive skill tree and dev controls. A reverse Vampire Survivors, horde idle roguelite.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -35,6 +35,9 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .bar{height:10px;border-radius:5px;background:#2a2033;margin-top:6px;overflow:hidden}
 .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffcf5a,#ff8f3a);transition:width .12s}
 .hp{font-size:13px;color:var(--muted);margin-top:3px;display:flex;justify-content:space-between;gap:8px}
+.xpb{height:5px;border-radius:3px;background:#1f2440;margin-top:4px;overflow:hidden}
+.xpb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6fb8ff,#c9e6ff);transition:width .15s}
+.hp .xt{color:#9fcbff}
 .tag{color:var(--fire);font-weight:600;opacity:0;transition:opacity .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tag.on{opacity:1}
 .trait{font-size:14px;margin-top:4px;color:#ff9a8a}
@@ -102,6 +105,20 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
  #openSheet{display:block}
  .mode{bottom:calc(150px + var(--sb))}
 }
+
+.banner{position:absolute;left:0;right:0;top:32%;text-align:center;pointer-events:none;opacity:0;z-index:3;padding:0 12px}
+.banner b{display:block;font:600 clamp(40px,8vw,76px)/1 "Grenze Gotisch",Georgia,serif;color:var(--gold);text-shadow:0 0 34px rgba(255,180,60,.65),0 4px 0 #000;text-wrap:balance}
+.banner span{display:block;font-size:19px;color:var(--ink);margin-top:8px;text-shadow:0 2px 8px #000}
+.banner.red b{color:var(--fire);text-shadow:0 0 34px rgba(255,60,40,.75),0 4px 0 #000}
+.banner.blue b{color:var(--ward);text-shadow:0 0 34px rgba(120,200,255,.7),0 4px 0 #000}
+.banner.go{animation:ban 2.3s ease-out}
+@keyframes ban{0%{opacity:0;transform:scale(1.7)}10%{opacity:1;transform:scale(1)}72%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-16px)}}
+.flash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:2}
+.flash.go{animation:fl .8s ease-out}
+@keyframes fl{0%{opacity:.7}100%{opacity:0}}
+.vign{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 rgba(255,40,30,0);transition:box-shadow .5s;z-index:1}
+.vign.on{box-shadow:inset 0 0 170px rgba(255,40,30,.5)}
+@media (prefers-reduced-motion:reduce){.banner.go{opacity:1}}
 </style>
 <div class="wrap">
 <main class="stage" id="stage">
@@ -109,6 +126,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     <div class="card hero">
       <div class="nm"><span id="hName">Sir Aldric the Bright</span><span id="hLv">Level 1</span></div>
       <div class="bar"><i id="hBar"></i></div>
+      <div class="xpb"><i id="hXp"></i></div>
       <div class="hp"><span id="hHp">80 / 80</span><span class="tag" id="hTag"></span></div>
       <div class="trait" id="hTrait"></div>
       <div class="hsk" id="hsk"></div>
@@ -121,7 +139,10 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   </div>
   <div class="log" id="log"></div>
   <div class="mode" id="mode"></div>
+  <div class="vign" id="vign"></div><div class="flash" id="flash"></div>
+  <div class="banner" id="banner"><b id="bT"></b><span id="bS"></span></div>
   <div class="tools">
+    <button class="pill" id="devBtn" aria-pressed="false">Dev</button>
     <button class="pill" id="snd" aria-pressed="false">Sound off</button>
     <button class="pill" id="openSheet"><b id="mSouls">0</b> souls · Upgrades</button>
   </div>
@@ -130,7 +151,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     <h2 id="oTitle">Your throne is broken</h2>
     <p id="oText"></p>
     <p id="oDread"></p>
-    <button id="oTal" class="alt">Spend Dread</button><button id="oBtn">Rise again</button>
+    <button id="oTal" class="alt">Open the tree</button><button id="oBtn">Rise again</button>
   </div></div>
 </main>
 <style>
@@ -178,6 +199,42 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
  #closeSheet{display:block}
  .stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stats div{padding:6px 8px}.stats b{font-size:17px}.stats small{display:block;line-height:1.2}
 }
+
+.tree{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 50%,#1e1531,#07050b 78%);display:none;flex-direction:column}
+.tree.on{display:flex}
+.tree header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(10px + var(--st)) 16px 10px;border-bottom:1px solid var(--line);background:rgba(15,11,22,.7)}
+.tree h2{font:600 32px/1 "Grenze Gotisch",Georgia,serif;margin:0}
+.tree header p{margin:3px 0 0;color:var(--muted);font-size:14px}
+.tree header p b{color:#c9a2ff}
+.tree .act{display:flex;gap:8px;flex:none}
+.tree svg{flex:1;width:100%;min-height:0;touch-action:none;cursor:grab;display:block}
+.tree svg.drag{cursor:grabbing}
+.nd{cursor:pointer}
+.nd text{font:600 21px Grenze,Georgia,serif;fill:#ece3d0;paint-order:stroke;stroke:#07050b;stroke-width:5px;pointer-events:none}
+.nd.lk text{fill:#7d6f8c}
+.nd.av .ring{animation:avail .9s infinite alternate}
+.nd.sel .hl{stroke:#fff;stroke-width:4;fill:none}
+@keyframes avail{from{stroke-opacity:1}to{stroke-opacity:.3}}
+.tinfo{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:rgba(24,18,31,.96);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tinfo .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tinfo b{font-size:19px}.tinfo .r span{color:#c9a2ff;font-weight:600;white-space:nowrap}
+.tinfo p{margin:4px 0 10px;color:var(--muted)}
+.btn{background:var(--fire);color:#1a0d08;border:0;border-radius:9px;font:600 16px Grenze,Georgia,serif;padding:8px 16px;min-height:44px;cursor:pointer}
+.btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tinfo .btn{width:100%}
+.dev{position:fixed;right:12px;top:calc(12px + var(--st));z-index:25;width:min(330px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:rgba(14,11,20,.97);border:1px solid #58d37f;border-radius:12px;padding:10px 12px;display:none;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.dev.on{display:block}
+.dev h3{margin:0 0 4px;font:600 17px Grenze,Georgia,serif;color:#58d37f;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dev h3 button{min-height:36px}
+.dev .g{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.dev .g>span{width:100%;color:var(--muted);font-size:13px}
+.dev button{background:#211829;border:1px solid var(--line);color:var(--ink);border-radius:7px;font:inherit;padding:6px 10px;min-height:40px;cursor:pointer}
+.dev button.on{border-color:#58d37f;color:#58d37f}
+.dev button:focus-visible{outline:2px solid #58d37f}
+.dev pre{margin:10px 0 0;font:13px/1.4 ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap}
+@media(max-width:760px){.tree h2{font-size:26px}.tree header p{font-size:13px}.tree header{flex-wrap:wrap}}
 </style>
 <aside class="side" id="side" aria-label="Upgrades and talents">
   <header><div><h1>Horde Lord</h1><p>Keep one portal open and your wards hold. Keys 1–3 cast skills, Space summons in a last stand, scroll to zoom.</p></div><button id="closeSheet">Close</button></header>
@@ -198,6 +255,12 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   <div class="foot"><span>Greybox prototype · saves in this browser</span><button id="reset">Reset all</button></div>
 </aside>
 </div>
+<div class="tree" id="tree" role="dialog" aria-modal="true" aria-label="Dark Lord passive tree">
+  <header><div><h2>The Dark Lord</h2><p id="trP"></p></div><div class="act"><button class="btn alt" id="trReset">Refund all</button><button class="btn" id="trClose">Close</button></div></header>
+  <svg id="trSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="tinfo"><div class="r"><b id="tiN">Pick a node</b><span id="tiC"></span></div><p id="tiD">Glowing nodes sit next to ones you own. Tap one to see what it does.</p><button class="btn" id="tiBtn" disabled>Allocate</button></div>
+</div>
+<div class="dev" id="dev" aria-label="Dev controls"><h3>Dev controls <button id="devX">Close</button></h3><div id="devBody"></div><pre id="devStats"></pre></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -209,10 +272,10 @@ const ARENA = 20, CAP = MOB ? 2500 : 4000, KEY = 'hordelord-v1', MAXPLACED = 8, 
 
 /* ---------- state ---------- */
 const freshUp = () => ({rate:0,claws:0,hide:0,harvest:0,haste:0,legion:0,imps:0,archers:0,wraiths:0,bloaters:0,brutes:0});
-const fresh = () => ({souls:0, heroLv:1, slain:0, placed:[], trait:null, dread:0, dreadTotal:0, tal:[], runs:0, best:1, up:freshUp()});
+const fresh = () => ({souls:0, heroLv:1, gen:1, slain:0, placed:[], trait:null, dread:0, dreadTotal:0, tal:[], runs:0, best:1, up:freshUp()});
 let S = fresh();
 try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); S = {...fresh(), ...d, placed:Array.isArray(d.placed) ? d.placed : [], tal:Array.isArray(d.tal) ? d.tal : [], up:{...freshUp(), ...(d.up||{})}}; if (d.dreadTotal === undefined) S.dreadTotal = S.dread || 0; } } catch(e) {}
-S.best = Math.max(S.best || 1, S.heroLv);
+S.best = Math.max(S.best || 1, S.heroLv); if (!S.gen) S.gen = S.slain + 1;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const tal = id => S.tal.includes(id);
 
@@ -239,23 +302,43 @@ const UP = [
   {id:'bloaters',n:'Pact of rot',     t:4, d:'Slow bloaters that burst on the hero for huge damage', b:6000, g:1, max:1},
   {id:'brutes',  n:'Pact of brutes',  t:5, d:'Slow green hulks with huge health and fists', b:15000, g:1, max:1},
 ];
-const PATHS = [
-  {n:'Swarm', d:'Numbers beyond counting', col:'#9d72ff', nodes:[
-    {id:'swarm1', n:'Teeming', d:'Portals spawn 50% more; ghouls and imps move 20% faster', c:1},
-    {id:'swarm2', n:'Hive start', d:'Every run starts with Pact of imps and Summoning chant lv 5', c:2},
-    {id:'swarm3', n:'Overrun', d:'Encirclement slows him twice as hard and breaks his sealing', c:3},
-    {id:'swarm4', n:'Endless tide', d:'Each minion he kills has a 15% chance to rise again as a ghoul', c:5}]},
-  {n:'Plague', d:'Rot him from the inside', col:'#c6d14a', nodes:[
-    {id:'plague1', n:'Pact of rot', d:'Every run starts with bloaters unlocked', c:1},
-    {id:'plague2', n:'Festering', d:'While 25+ minions touch him he loses 1.5% health a second', c:2},
-    {id:'plague3', n:'Volatile', d:'Bloaters spawn twice as often and burst for double', c:3},
-    {id:'plague4', n:'Blight', d:'The hero can no longer regenerate health', c:5}]},
-  {n:'Bone', d:'Walls, arrows and giants', col:'#e8dcc4', nodes:[
-    {id:'bone1', n:'Pact of bone', d:'Every run starts with bone archers unlocked', c:1},
-    {id:'bone2', n:'Ossuary wards', d:'Double throne health in a last stand; his seals fade 30% sooner', c:2},
-    {id:'bone3', n:'Marrow pikes', d:'Archers deal triple damage and shoot 2 further', c:3},
-    {id:'bone4', n:'Bone colossus', d:'Every 40s a colossus rises: 40× health, 10× damage', c:5}]},
+const BR = [
+  {k:'swarm', n:'Swarm', col:'#a37bff', ang:-Math.PI / 2,
+    minors:[['Teeming gates', '+10% spawn rate', {rate:.1}], ['Quick feet', '+8% minion speed', {spd:.08}], ['Brood pits', '+10% spawn rate', {rate:.1}], ['Pack hunters', '+15% minion damage', {dmg:.15}]],
+    notes:[['swarm1', 'Teeming', 'Portals spawn 50% more; ghouls and imps move 20% faster'], ['swarm2', 'Hive start', 'Every run starts with Pact of imps and Summoning chant lv 5'], ['swarm3', 'Overrun', 'Encirclement slows him twice as hard and breaks his sealing'], ['swarm4', 'Endless tide', 'Each minion he kills has a 15% chance to rise again as a ghoul']]},
+  {k:'plague', n:'Plague', col:'#c6d14a', ang:Math.PI / 6,
+    minors:[['Grave tithe', '+12% souls', {soul:.12}], ['Septic claws', '+15% minion damage', {dmg:.15}], ['Bloated flesh', '+15% minion health', {hp:.15}], ['Soul rot', '+20% souls', {soul:.2}]],
+    notes:[['plague1', 'Pact of rot', 'Every run starts with bloaters unlocked'], ['plague2', 'Festering', 'While 25+ minions touch him he loses 1.5% health a second'], ['plague3', 'Volatile', 'Bloaters spawn twice as often and burst for double'], ['plague4', 'Blight', 'The hero can no longer regenerate health']]},
+  {k:'bone', n:'Bone', col:'#e8dcc4', ang:Math.PI * 5 / 6,
+    minors:[['Calcified', '+15% minion health', {hp:.15}], ['Bone dais', '+20% throne health', {throne:.2}], ['Barbed marrow', '+12% minion damage', {dmg:.12}], ['Ossuary walls', '+25% throne health', {throne:.25}]],
+    notes:[['bone1', 'Pact of bone', 'Every run starts with bone archers unlocked'], ['bone2', 'Ossuary wards', 'Double throne health in a last stand; his seals fade 30% sooner'], ['bone3', 'Marrow pikes', 'Archers deal triple damage and shoot 2 further'], ['bone4', 'Bone colossus', 'Every 40s a colossus rises: 40× health, 10× damage']]},
 ];
+const BRIDGES = [['Carrion tide', '+8% spawn rate and +8% souls', {rate:.08, soul:.08}], ['Rotbone', '+10% minion damage and health', {dmg:.1, hp:.1}], ['Black litany', '12% shorter skill cooldowns', {cd:.12}]];
+const NODES = {}, EDGES = [], U = 92;
+const addN = (id, o) => (NODES[id] = {id, links:[], ...o});
+const link = (a, b) => { NODES[a].links.push(b); NODES[b].links.push(a); EDGES.push([a, b]); };
+const at = (a, r) => ({x:Math.cos(a) * r * U, y:Math.sin(a) * r * U});
+addN('root', {n:'The Dark Lord', d:'Your throne. Every path grows from here.', type:'root', cost:0, col:'#b48cff', ...at(0, 0)});
+BR.forEach((b, bi) => {
+  const A = b.ang, m = b.minors, nt = b.notes, id = k => `${b.k}-${k}`, M = (k, i, a, r) => addN(id(k), {n:m[i][0], d:m[i][1], mod:m[i][2], type:'minor', cost:1, col:b.col, br:b.n, ...at(a, r)});
+  const N = (i, a, r, type) => addN(nt[i][0], {n:nt[i][1], d:nt[i][2], type, cost:type === 'key' ? 3 : 2, col:b.col, br:b.n, ...at(a, r)});
+  M('a', 0, A, 1.35); link('root', id('a'));
+  N(0, A, 2.45, 'note'); link(id('a'), nt[0][0]);
+  M('b', 1, A - .33, 3.45); M('c', 2, A + .33, 3.45); link(nt[0][0], id('b')); link(nt[0][0], id('c'));
+  N(1, A - .4, 4.55, 'note'); N(2, A + .4, 4.55, 'note'); link(id('b'), nt[1][0]); link(id('c'), nt[2][0]);
+  M('d', 3, A, 5.35); link(nt[1][0], id('d')); link(nt[2][0], id('d'));
+  N(3, A, 6.5, 'key'); link(id('d'), nt[3][0]);
+});
+BR.forEach((b, bi) => {
+  const nb = BR[(bi + 1) % 3], br = BRIDGES[bi], id = `bridge-${bi}`;
+  addN(id, {n:br[0], d:br[1], mod:br[2], type:'minor', cost:1, col:'#ff8a5a', br:'Crossroad', ...at(b.ang + Math.PI / 3, 3.75)});
+  link(`${b.k}-c`, id); link(id, `${nb.k}-b`);
+});
+const owned = id => id === 'root' || tal(id);
+const availNode = id => !owned(id) && NODES[id] && NODES[id].links.some(owned);
+let TM = {};
+function recomputeMods(){ TM = {}; for (const id of S.tal) { const nd = NODES[id]; if (nd && nd.mod) for (const k in nd.mod) TM[k] = (TM[k] || 0) + nd.mod[k]; } }
+const tm = k => TM[k] || 0;
 const TRAITS = [
   {id:'fleet',     n:'Fleet-footed', d:'25% faster and hard to pin down'},
   {id:'hawk',      n:'Hawkeye',      d:'every cleave also strikes bone archers up to 9 away'},
@@ -275,11 +358,11 @@ const sealTime = () => 35 * (tal('bone2') ? .7 : 1);
 
 const dreadM = () => 1 + .1 * S.dreadTotal;
 const legion = () => Math.pow(3, S.up.legion);
-const dmgM = () => Math.pow(1.3, S.up.claws) * dreadM();
-const hpM = () => Math.pow(1.35, S.up.hide);
-const spdM = () => 1 + .1 * S.up.haste;
-const soulM = () => Math.pow(1.3, S.up.harvest);
-const rate = () => 1.5 * Math.pow(1.25, S.up.rate) * (tal('swarm1') ? 1.5 : 1);
+const dmgM = () => Math.pow(1.3, S.up.claws) * dreadM() * (1 + tm('dmg'));
+const hpM = () => Math.pow(1.35, S.up.hide) * (1 + tm('hp'));
+const spdM = () => (1 + .1 * S.up.haste) * (1 + tm('spd'));
+const soulM = () => Math.pow(1.3, S.up.harvest) * (1 + tm('soul'));
+const rate = () => 1.5 * Math.pow(1.25, S.up.rate) * (tal('swarm1') ? 1.5 : 1) * (1 + tm('rate'));
 const hero = L => ({
   max: 80 * Math.pow(2.1, L-1) * (has('jugg') ? 1.6 : 1), atk: 4 * Math.pow(1.75, L-1),
   swing: Math.max(.45, 1.1 - .03*L), rad: Math.min(7, 2.6 + .18*L),
@@ -307,7 +390,7 @@ function fmt(n){
   return (n < 100 ? n.toFixed(n < 10 ? 2 : 1) : Math.floor(n)) + SUF[i];
 }
 function roman(n){ const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; let s=''; for (const [v,r] of m) while(n>=v){s+=r;n-=v;} return s; }
-const heroName = L => L === 1 ? 'Sir Aldric the Bright' : `Sir Aldric ${roman(L)}`;
+const heroName = () => (S.gen || 1) === 1 ? 'Sir Aldric the Bright' : `Sir Aldric ${roman(S.gen)}`;   // name by generation, level shown separately
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
 function log(t){ const el = document.createElement('div'); el.textContent = t; const L = $('log'); L.prepend(el); while (L.children.length > 5) L.lastChild.remove(); }
 
@@ -344,6 +427,14 @@ const SND = {
   summon:() => sfx('summon', .12, n => tone(n, 160, .22, 'square', .07, .5)),
   cast:  () => sfx('cast', .2, n => { tone(n, 300, .5, 'sawtooth', .1, 2.2); noise(n, .3, 900, .15); }),
   buy:   () => sfx('buy', .08, n => tone(n, 520, .12, 'triangle', .1, 1.5)),
+  ui:    () => sfx('ui', .03, n => tone(n, 1100, .045, 'sine', .06)),
+  open:  () => sfx('open', .15, n => { noise(n, .22, 700, .12); tone(n, 300, .18, 'sine', .05, 1.6); }),
+  close: () => sfx('close', .15, n => { noise(n, .18, 450, .1); tone(n, 420, .16, 'sine', .05, .6); }),
+  deny:  () => sfx('deny', .15, n => tone(n, 150, .16, 'square', .06, .8)),
+  chime: () => sfx('chime', .1, n => { tone(n, 660, .5, 'sine', .14); tone(n + .07, 990, .6, 'sine', .1); tone(n + .14, 1320, .7, 'sine', .07); }),
+  rise:  () => sfx('rise', .5, n => [330, 440, 554, 660, 880].forEach((f, i) => tone(n + i * .07, f, .5, 'triangle', .08))),
+  slain: () => sfx('slain', .5, n => [392, 523, 659, 784].forEach((f, i) => tone(n + .25 + i * .09, f, .9, 'sawtooth', .05))),
+  fail:  () => sfx('fail', 1, n => { tone(n, 220, 2.2, 'sawtooth', .16, .25); tone(n, 165, 2.4, 'sine', .2, .3); noise(n, 1.4, 160, .5); }),
 };
 $('snd').addEventListener('click', () => {
   if (!AC) initAudio(); if (AC.state === 'suspended') AC.resume();
@@ -491,6 +582,18 @@ const pops = Array.from({length:10}, () => fxRing(0xc6d14a)); let popI = 0; fxAl
 const playFx = (fx, x, z, r, dur) => { fx.m.position.x = x; fx.m.position.z = z; fx.r = r; fx.t = 0; fx.dur = dur; };
 const pop = (x, z, r = 2.2) => playFx(pops[popI++ % pops.length], x, z, r, .35);
 let shake = 0, slowT = 0; const addShake = a => { if (!CALM) shake = Math.min(1.6, Math.max(shake, a)); };
+let banT = 0;
+function banner(title, sub, cls = ''){
+  const b = $('banner'); $('bT').textContent = title; $('bS').textContent = sub || '';
+  b.className = 'banner ' + cls; void b.offsetWidth; b.classList.add('go'); clearTimeout(banT); banT = setTimeout(() => b.classList.remove('go'), 2300);
+}
+function flash(col){ const f = $('flash'); f.style.background = col; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 40, 20, 1, true), new THREE.MeshBasicMaterial({color:0xffd36a, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending}));
+pillar.position.y = 20; scene.add(pillar); let pillarT = 0;
+const shards = Array.from({length:14}, () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(.25), new THREE.MeshBasicMaterial({color:0xb48cff})); m.visible = false; scene.add(m); return {m, vx:0, vy:0, vz:0}; });
+function shatter(){
+  shards.forEach(sh => { sh.m.visible = true; sh.m.position.set(0, 3.8, 0); const a = Math.random() * 6.28, v = 4 + Math.random() * 6; sh.vx = Math.cos(a) * v; sh.vz = Math.sin(a) * v; sh.vy = 6 + Math.random() * 6; });
+}
 
 const CN = MOB ? 1500 : 3000, corpseMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.24, .3, .07, 6), new THREE.MeshLambertMaterial({color:0x4b3a5e}), CN);
 corpseMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); corpseMesh.frustumCulled = false; corpseMesh.count = 0; scene.add(corpseMesh);
@@ -530,6 +633,39 @@ function kill(p, i, dead){
   for (const k of ['x','z','hp','a','r','ph','sz','dm']) p[k][i] = p[k][j];
   p.mesh.instanceMatrix.array.copyWithin(i * 16, j * 16, j * 16 + 16);
 }
+/* separation: a spatial grid so bodies keep a little personal space instead of stacking into a ring */
+const CS = .9, GW = 70, GOFF = GW * CS / 2, NC = GW * GW, MAXB = CAP * TYPES.length;
+const cStart = new Int32Array(NC + 1), cFill = new Int32Array(NC), bPool = new Uint8Array(MAXB), bIdx = new Int32Array(MAXB), bCell = new Int32Array(MAXB), bSort = new Int32Array(MAXB);
+const RAD = TYPES.map(T => .3 * T.sc);
+function separate(){
+  cStart.fill(0); let n = 0;
+  for (let pi = 0; pi < pools.length; pi++) { const p = pools[pi];
+    for (let i = 0; i < p.n; i++) {
+      let cx = ((p.x[i] + GOFF) / CS) | 0, cz = ((p.z[i] + GOFF) / CS) | 0;
+      cx = cx < 0 ? 0 : cx >= GW ? GW - 1 : cx; cz = cz < 0 ? 0 : cz >= GW ? GW - 1 : cz;
+      const c = cz * GW + cx; bCell[n] = c; bPool[n] = pi; bIdx[n] = i; cStart[c + 1]++; n++;
+    } }
+  for (let c = 0; c < NC; c++) cStart[c + 1] += cStart[c];
+  cFill.set(cStart.subarray(0, NC));
+  for (let b = 0; b < n; b++) bSort[cFill[bCell[b]]++] = b;
+  for (let b = 0; b < n; b++) {
+    const pa = bPool[b], p = pools[pa], i = bIdx[b], ra = RAD[pa] * p.sz[i], c = bCell[b], cx = c % GW, cz = (c / GW) | 0;
+    let x = p.x[i], z = p.z[i], checks = 0;
+    for (let oz = -1; oz <= 1; oz++) { const zz = cz + oz; if (zz < 0 || zz >= GW) continue;
+      for (let ox = -1; ox <= 1; ox++) { const xx = cx + ox; if (xx < 0 || xx >= GW) continue;
+        const cc = zz * GW + xx;
+        for (let k = cStart[cc], e = cStart[cc + 1]; k < e && checks < 16; k++) {
+          const o = bSort[k]; if (o === b) continue; checks++;
+          const q = pools[bPool[o]], j = bIdx[o], dx = x - q.x[j], dz = z - q.z[j], d2 = dx * dx + dz * dz, m = ra + RAD[bPool[o]] * q.sz[j];
+          if (d2 < m * m) {
+            if (d2 < 1e-6) { x += (Math.random() - .5) * .06; z += (Math.random() - .5) * .06; continue; }
+            const d = Math.sqrt(d2), f = (m - d) / d * .5; x += dx * f; z += dz * f;
+          }
+        } } }
+    p.x[i] = x; p.z[i] = z;
+  }
+}
+let sepFrame = 0;
 function pickType(){
   let tot = 0; const open = pools.filter(p => !p.T.pact || S.up[p.T.pact]);
   const w = p => p.T.w * (p.T.k === 'bloater' && tal('plague3') ? 2 : 1);
@@ -540,14 +676,31 @@ function pickType(){
 }
 
 /* ---------- run state ---------- */
-const newHero = () => ({x:0, z:0, hp:hero(S.heroLv).max, alive:true, swingT:.8, novaT:5, dashT:3, shieldT:6, shield:0, auraT:1, respawn:0, slow:1, vx:0, vz:0, target:-1, raidT:12, wx:8, wz:0, wanderT:0, chan:0, hit:0});
+const newHero = () => ({x:0, z:0, hp:hero(S.heroLv).max, alive:true, swingT:.8, novaT:5, dashT:3, shieldT:6, shield:0, auraT:1, respawn:0, slow:1, vx:0, vz:0, target:-1, raidT:12, wx:8, wz:0, wanderT:0, chan:0, hit:0, xp:0});
+const xpReq = L => hero(L).max * .9;
+let pendXp = 0;
+function heroXp(v){ if (H.alive) pendXp += v; }
+function flushXp(){
+  if (!H.alive || pendXp <= 0) { pendXp = 0; return; }
+  H.xp += pendXp; pendXp = 0; let ups = 0;
+  if (t - (H.lastUp || -99) >= 6 && H.xp >= xpReq(S.heroLv)) { H.xp -= xpReq(S.heroLv); S.heroLv++; ups = 1; H.lastUp = t; }   // at most one level every 6s
+  if (H.xp >= xpReq(S.heroLv)) H.xp = xpReq(S.heroLv) * .99;
+  if (ups) heroLevelUp(ups);
+}
+function heroLevelUp(ups){
+  const st = hero(S.heroLv), learn = HSK.find(h => h.lv === S.heroLv);
+  H.hp = Math.min(st.max, H.hp + st.max * .25); S.best = Math.max(S.best, S.heroLv);
+  pillar.position.x = H.x; pillar.position.z = H.z; pillarT = 1.1; playFx(novaFx, H.x, H.z, 5, .6); addShake(.3); SND.rise(); flash('rgba(255,210,110,.35)');
+  banner('Level up!', `${heroName()} is now level ${S.heroLv}${learn ? ' and learns ' + learn.n : ''}`);
+  log(`${heroName()} reaches level ${S.heroLv}${ups > 1 ? ` (+${ups})` : ''}${learn ? `. Learns ${learn.n}` : ''}`);
+}
 let H = newHero(); const spawnAt = () => { const a = Math.random() * 6.28; H.x = Math.cos(a) * 10; H.z = Math.sin(a) * 10; }; spawnAt();
 let earnedSec = 0, sps = 0, dps = 0, secT = 0, dmgSec = 0, mode = null, rageOn = false, colT = 40;
 let lastStand = false, throneMax = 1, throneHp = 1, summonCd = 0, over = false, wasWarded = true;
 const gain = v => { v *= (SK[2].t > 0 ? 3 : 1) * dreadM(); S.souls += v; earnedSec += v; };
 
 function heroAttack(rad, dmg, only){
-  const r2 = rad * rad, k = SK[1].t > 0 ? 3 : 1, st = hero(S.heroLv); let kills = 0; const rise = [];
+  const r2 = rad * rad, k = SK[1].t > 0 ? 3 : 1, st = hero(S.heroLv), L = legion(); let kills = 0; const rise = [];
   for (const p of pools) {
     if (only && !only.includes(p.T.k)) continue;
     const m = dmg * k * (has('slayer') && (p.T.k === 'brute' || p.T.k === 'bloater') ? 4 : 1);
@@ -555,7 +708,7 @@ function heroAttack(rad, dmg, only){
       const dx = p.x[i] - H.x, dz = p.z[i] - H.z;
       if (dx*dx + dz*dz < r2) { p.hp[i] -= m; if (p.hp[i] <= 0) {
         gain(p.T.soul * soulM() * legion() * p.sz[i]); if (tal('swarm4') && Math.random() < .15) rise.push(p.x[i], p.z[i]);
-        kill(p, i, true); kills++; } }
+        heroXp(p.T.soul * L * p.sz[i] * 1.5); kill(p, i, true); kills++; } }
     }
   }
   for (let i = 0; i < rise.length; i += 2) spawn(pools[0], rise[i], rise[i+1], .4);
@@ -565,11 +718,16 @@ function heroDies(){
   const st = hero(S.heroLv);
   H.alive = false; H.respawn = 3.4; heroG.visible = false;
   gain(st.bounty); S.slain++;
-  playFx(boomFx, H.x, H.z, 10, 1.2); addShake(1.4); slowT = CALM ? 0 : 1.5; SND.death();
+  playFx(boomFx, H.x, H.z, 10, 1.2); addShake(1.4); slowT = CALM ? 0 : 1.5; SND.death(); SND.slain();
+  flash('rgba(255,236,190,.9)'); banner('Hero slain', `+${fmt(st.bounty * (SK[2].t > 0 ? 3 : 1) * dreadM())} souls`);
   for (let n = 0; n < 40; n++) { wBudget = 40; wisp(H.x + (Math.random() - .5) * 3, H.z + (Math.random() - .5) * 3); }
   log(`${heroName(S.heroLv)} falls. +${fmt(st.bounty * (SK[2].t > 0 ? 3 : 1) * dreadM())} souls`);
-  if (lastStand) { lastStand = false; for (const p of portals) p.sealed = 0; playFx(wardFx, 0, 0, 14, 1); log('The seals shatter. Your wards rise again'); }
-  S.heroLv++; S.best = Math.max(S.best, S.heroLv); save();
+  if (lastStand) { lastStand = false; $('vign').classList.remove('on'); for (const p of portals) p.sealed = 0; playFx(wardFx, 0, 0, 14, 1); log('The seals shatter. Your wards rise again'); setTimeout(() => banner('You survive', 'The seals shatter and your wards rise', 'blue'), 1500); }
+  // the kingdom answers your horde: the next hero is at least strong enough to last ~25s against it
+  const need = dps * 25, worthy = need > 80 ? Math.ceil(1 + Math.log(need / 80) / Math.log(2.1)) : 1;
+  const next = Math.min(S.heroLv + 4, Math.max(S.heroLv + 1, worthy));
+  if (next > S.heroLv + 1) log(`The kingdom sends a mightier champion: level ${next}`);
+  S.heroLv = next; S.gen = (S.gen || 1) + 1; S.best = Math.max(S.best, S.heroLv); save();
 }
 function heroRises(){
   const prev = S.trait, pool = TRAITS.filter(x => x.id !== prev);
@@ -577,21 +735,23 @@ function heroRises(){
   H = newHero(); spawnAt(); heroG.visible = true;
   const learn = HSK.find(h => h.lv === S.heroLv), tr = trait();
   log(`${heroName(S.heroLv)} rises: level ${S.heroLv}${tr ? `, ${tr.n}` : ''}${learn ? `. Learns ${learn.n}` : ''}`);
+  pillar.position.x = H.x; pillar.position.z = H.z; pillarT = 1.4; playFx(novaFx, H.x, H.z, 6, .7); addShake(.35); SND.rise();
+  banner(`${heroName(S.heroLv)} rises`, `Level ${S.heroLv}${tr ? ' · ' + tr.n : ''}${learn ? ' · learns ' + learn.n : ''}`);
   save();
 }
 function startLastStand(){
   lastStand = true; const st = hero(S.heroLv);
-  throneMax = throneHp = st.atk / st.swing * 22 * (tal('bone2') ? 2 : 1);
-  playFx(wardFx, 0, 0, WARD, .6); addShake(.9); SND.horn();
+  throneMax = throneHp = st.atk / st.swing * 22 * (tal('bone2') ? 2 : 1) * (1 + tm('throne'));
+  playFx(wardFx, 0, 0, WARD, .6); addShake(.9); SND.horn(); flash('rgba(255,60,40,.55)'); $('vign').classList.add('on'); banner('Last stand', MOB ? 'Tap Summon to defend your throne' : 'Mash Space to summon at your throne', 'red');
   log(`Every portal is sealed. Your wards fall! ${MOB ? 'Tap Summon' : 'Summon with Space'}`);
 }
 function defeat(){
-  over = true; lastStand = false; addShake(1.6); SND.death();
+  over = true; lastStand = false; addShake(1.6); SND.fail(); flash('rgba(255,40,30,.8)'); shatter(); crystal.visible = false; banner('Your throne falls', '', 'red');
   const gainD = Math.max(1, S.heroLv - 1);
   S.dread += gainD; S.dreadTotal += gainD; S.runs++; save();
   $('oText').innerHTML = `<b>${heroName(S.heroLv)}</b> shattered it after you slew <b>${S.slain}</b> hero${S.slain === 1 ? '' : 'es'} this run.`;
-  $('oDread').innerHTML = `You gain <b>${gainD} Dread</b> to spend on Dark Lord talents. Every Dread ever earned also gives +10% souls and damage.`;
-  $('over').classList.add('on'); $('oBtn').focus();
+  $('oDread').innerHTML = `You gain <b>${gainD} Dread</b> to spend on the Dark Lord tree. Every Dread ever earned also gives +10% souls and damage.`;
+  setTimeout(() => { $('over').classList.add('on'); $('oBtn').focus(); }, 1700);
 }
 function newRun(keepMeta){
   const meta = keepMeta ? {dread:S.dread, dreadTotal:S.dreadTotal, tal:S.tal, runs:S.runs, best:S.best} : {};
@@ -600,12 +760,12 @@ function newRun(keepMeta){
   while (portals.length > 4) scene.remove(portals.pop().g);
   for (const p of portals) { p.sealed = 0; p.frenzy = 0; p.acc = 0; }
   for (const k of SK) { k.t = 0; k.c = 0; }
-  lastStand = false; over = false; colT = 40; H = newHero(); spawnAt(); heroG.visible = true;
+  lastStand = false; over = false; colT = 40; H = newHero(); spawnAt(); heroG.visible = true; crystal.visible = true; shards.forEach(sh => sh.m.visible = false); $('vign').classList.remove('on'); recomputeMods();
   $('log').innerHTML = ''; $('over').classList.remove('on'); setMode(null); buildTal();
   log(`${heroName(1)} enters your realm.${S.tal.length ? ` ${S.tal.length} talents carry over.` : ''}`);
 }
 $('oBtn').addEventListener('click', () => newRun(true));
-$('oTal').addEventListener('click', () => { newRun(true); openSheet(true); showTab('tal'); });
+$('oTal').addEventListener('click', () => { newRun(true); openTree(); });
 
 /* ---------- UI: panel ---------- */
 function buildUps(){
@@ -614,14 +774,10 @@ function buildUps(){
     `<button class="up" id="u-${u.id}" data-id="${u.id}"><span class="n">${u.t !== undefined ? `<i style="background:${hex(TYPES[u.t].col)}"></i>` : ''}${u.n} <span class="lv" id="l-${u.id}"></span></span><span class="c" id="c-${u.id}"></span><span class="d">${u.d}</span></button>`).join('');
 }
 function buildTal(){
-  $('tal').innerHTML = `<p class="note">Lose a run to earn Dread: one per hero level you beat. Talents last forever; buy each path in order.</p>` +
-    PATHS.map(P => `<h2><i style="background:${P.col}"></i>${P.n} · ${P.d}</h2>` + P.nodes.map(nd =>
-      `<button class="up" id="t-${nd.id}" data-t="${nd.id}"><span class="n">${nd.n}</span><span class="c" id="tc-${nd.id}"></span><span class="d">${nd.d}</span></button>`).join('')).join('');
-}
-function canTal(nd){
-  if (tal(nd.id)) return false;
-  const P = PATHS.find(P => P.nodes.includes(nd)), i = P.nodes.indexOf(nd);
-  return (i === 0 || tal(P.nodes[i - 1].id)) && S.dread >= nd.c;
+  const keys = S.tal.filter(id => NODES[id] && NODES[id].type !== 'minor').map(id => NODES[id].n);
+  $('tal').innerHTML = `<p class="note">Lose a run to earn Dread: one per hero level you beat. Spend it on a branching passive tree of Swarm, Plague and Bone, with crossroads between them.</p>
+    <button class="btn" id="openTree" style="width:100%;margin-top:12px">Open the Dark Lord tree${S.dread ? ` · ${S.dread} Dread` : ''}</button>
+    <p class="note">${S.tal.length ? `${S.tal.length} nodes allocated${keys.length ? `. Notables: ${keys.join(', ')}` : ''}.` : 'Nothing allocated yet.'}</p>`;
 }
 let anyAfford = false;
 function refreshUps(){
@@ -636,12 +792,6 @@ function refreshUps(){
   $('c-place').textContent = full ? 'Done' : fmt(pc);
   $('l-place').textContent = `${S.placed.length}/${MAXPLACED}`;
   pb.disabled = full || (S.souls < pc && mode !== 'place'); pb.classList.toggle('ok', !full && S.souls >= pc);
-  for (const P of PATHS) P.nodes.forEach((nd, i) => {
-    const b = $('t-' + nd.id); if (!b) return; const own = tal(nd.id), ok = canTal(nd);
-    const prevOwned = i === 0 || tal(P.nodes[i - 1].id);
-    $('tc-' + nd.id).textContent = own ? 'Owned' : prevOwned ? `${nd.c} Dread` : 'Locked';
-    b.disabled = !ok; b.classList.toggle('ok', ok); b.classList.toggle('own', own);
-  });
 }
 buildUps(); buildTal();
 $('ups').addEventListener('click', e => {
@@ -654,19 +804,110 @@ $('ups').addEventListener('click', e => {
   if (u.t !== undefined) log(`${TYPES[u.t].n}s answer your call`);
   save(); refreshUps();
 });
-$('tal').addEventListener('click', e => {
-  const b = e.target.closest('.up'); if (!b) return;
-  const nd = PATHS.flatMap(P => P.nodes).find(n => n.id === b.dataset.t); if (!nd || !canTal(nd)) return;
-  S.dread -= nd.c; S.tal.push(nd.id); applyStartTalents(); SND.buy(); log(`Talent learned: ${nd.n}`); save(); refreshUps();
-});
+$('tal').addEventListener('click', e => { if (e.target.closest('#openTree')) openTree(); });
 function showTab(w){
   $('tabH').setAttribute('aria-selected', w === 'ups'); $('tabD').setAttribute('aria-selected', w === 'tal');
   $('ups').hidden = w !== 'ups'; $('tal').hidden = w !== 'tal';
 }
 $('tabH').addEventListener('click', () => showTab('ups')); $('tabD').addEventListener('click', () => showTab('tal'));
-function openSheet(on){ $('side').classList.toggle('open', on); }
+function openSheet(on){ const was = $('side').classList.contains('open'); $('side').classList.toggle('open', on); if (was !== on) (on ? SND.open : SND.close)(); }
 $('openSheet').addEventListener('click', () => openSheet(!$('side').classList.contains('open')));
 $('closeSheet').addEventListener('click', () => openSheet(false));
+
+
+/* ---------- Dark Lord tree ---------- */
+const svg = $('trSvg'), vb = {x:-700, y:-700, w:1400, h:1400}; let trSel = null;
+const setVB = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+function fitTree(){
+  const r = svg.getBoundingClientRect(), asp = r.width / Math.max(1, r.height), base = 1520;
+  if (asp > 1) { vb.h = base; vb.w = base * asp; } else { vb.w = base; vb.h = base / asp; }
+  vb.x = -vb.w / 2; vb.y = -vb.h / 2 - 20 + (asp < 1 ? 60 : 0); setVB();
+}
+const NR = {root:38, minor:16, note:27, key:36};
+function drawTree(){
+  const e = EDGES.map(([a, b]) => {
+    const A = NODES[a], B = NODES[b], both = owned(a) && owned(b), half = owned(a) || owned(b);
+    const col = both ? (B.type === 'root' ? A.col : B.col) : half ? '#7a6890' : '#2c2238';
+    return `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="${col}" stroke-width="${both ? 8 : 5}" stroke-linecap="round"${!both && half ? ' stroke-dasharray="10 9"' : ''}${both ? ' opacity=".95"' : ''}/>`;
+  }).join('');
+  const n = Object.values(NODES).map(nd => {
+    const own = owned(nd.id), av = availNode(nd.id), r = NR[nd.type], st = own ? 'own' : av ? 'av' : 'lk';
+    const fill = own ? nd.col : '#150f1d', ring = own || av ? nd.col : '#3d3249';
+    const label = nd.type === 'minor' ? '' : `<text x="0" y="${r + 26}" text-anchor="middle">${nd.n}</text>`;
+    const extra = nd.type === 'key' ? `<circle r="${r + 9}" fill="none" stroke="${ring}" stroke-width="3" opacity=".7"/>` : nd.type === 'root' ? `<circle r="${r + 12}" fill="none" stroke="#b48cff" stroke-width="2" stroke-dasharray="6 6"/>` : '';
+    const shape = nd.type === 'note' ? `<rect class="ring" x="${-r}" y="${-r}" width="${r * 2}" height="${r * 2}" rx="8" transform="rotate(45)" fill="${fill}" stroke="${ring}" stroke-width="5"/>`
+      : `<circle class="ring" r="${r}" fill="${fill}" stroke="${ring}" stroke-width="5"/>`;
+    const glow = own ? `<circle r="${r + 16}" fill="${nd.col}" opacity=".18"/>` : '';
+    const hl = trSel === nd.id ? `<circle class="hl" r="${r + 20}"/>` : '';
+    return `<g class="nd ${st}${trSel === nd.id ? ' sel' : ''}" data-id="${nd.id}" transform="translate(${nd.x.toFixed(1)} ${nd.y.toFixed(1)})"><circle r="${Math.max(r + 14, 42)}" fill="transparent"/>${glow}${extra}${shape}${hl}${label}</g>`;
+  }).join('');
+  const bl = BR.map(b => { const p = at(b.ang, b.ang < 0 ? 7.7 : 8.6); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" fill="${b.col}" style="font:600 46px 'Grenze Gotisch',Georgia,serif;opacity:.85">${b.n}</text>`; }).join('');
+  svg.innerHTML = `<g>${bl}${e}${n}</g>`;
+  $('trP').innerHTML = `<b>${S.dread} Dread</b> to spend · ${S.tal.length} allocated · drag to pan, ${MOB ? 'pinch' : 'scroll'} to zoom`;
+  showInfo();
+}
+function showInfo(){
+  const nd = trSel && NODES[trSel], b = $('tiBtn');
+  if (!nd) { $('tiN').textContent = 'Pick a node'; $('tiC').textContent = ''; $('tiD').textContent = 'Glowing nodes sit next to ones you own. Tap one to see what it does.'; b.disabled = true; b.textContent = 'Allocate'; return; }
+  const own = owned(nd.id), av = availNode(nd.id);
+  $('tiN').textContent = nd.n;
+  $('tiC').textContent = nd.type === 'root' ? 'Start' : own ? 'Allocated' : `${nd.cost} Dread · ${nd.type === 'key' ? 'Keystone' : nd.type === 'note' ? 'Notable' : nd.br}`;
+  $('tiD').textContent = nd.d;
+  b.disabled = own || !av || S.dread < nd.cost;
+  b.textContent = own ? 'Allocated' : !av ? 'Connect to it first' : S.dread < nd.cost ? `Need ${nd.cost} Dread` : `Allocate for ${nd.cost} Dread`;
+}
+$('tiBtn').addEventListener('click', () => {
+  const nd = trSel && NODES[trSel]; if (!nd || owned(nd.id) || !availNode(nd.id) || S.dread < nd.cost) { SND.deny(); return; }
+  S.dread -= nd.cost; S.tal.push(nd.id); recomputeMods(); applyStartTalents(); SND.chime(); log(`Dark Lord: ${nd.n}`); save(); drawTree(); buildTal(); refreshUps();
+});
+$('trReset').addEventListener('click', () => {
+  let back = 0; for (const id of S.tal) back += NODES[id] ? NODES[id].cost : 0;
+  if (!back) { SND.deny(); return; }
+  S.dread += back; S.tal = []; recomputeMods(); SND.close(); log(`Refunded ${back} Dread`); save(); drawTree(); buildTal();
+});
+function openTree(){ $('tree').classList.add('on'); fitTree(); drawTree(); SND.open(); $('trClose').focus(); }
+function closeTree(){ $('tree').classList.remove('on'); SND.close(); buildTal(); }
+$('trClose').addEventListener('click', closeTree);
+{ const tp = new Map(); let p0 = 0, w0 = 0, h0 = 0, down = null, moved = 0;
+  const toSvg = (cx, cy) => { const r = svg.getBoundingClientRect(); return [vb.x + (cx - r.left) / r.width * vb.w, vb.y + (cy - r.top) / r.height * vb.h]; };
+  const zoomAt = (cx, cy, f) => { const [sx, sy] = toSvg(cx, cy), nw = Math.min(4000, Math.max(300, vb.w * f)), k = nw / vb.w; vb.x = sx - (sx - vb.x) * k; vb.y = sy - (sy - vb.y) * k; vb.w = nw; vb.h *= k; setVB(); };
+  svg.addEventListener('pointerdown', e => { svg.setPointerCapture(e.pointerId); tp.set(e.pointerId, [e.clientX, e.clientY]); if (tp.size === 2) { const [a, b] = [...tp.values()]; p0 = Math.hypot(a[0] - b[0], a[1] - b[1]); w0 = vb.w; } else { down = [e.clientX, e.clientY]; moved = 0; } });
+  svg.addEventListener('pointermove', e => {
+    if (!tp.has(e.pointerId)) return; const prev = tp.get(e.pointerId); tp.set(e.pointerId, [e.clientX, e.clientY]);
+    if (tp.size === 2) { const [a, b] = [...tp.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (w0 * p0 / Math.max(20, d)) / vb.w); moved = 99; return; }
+    const r = svg.getBoundingClientRect(), dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 6) { svg.classList.add('drag'); vb.x -= dx / r.width * vb.w; vb.y -= dy / r.height * vb.h; setVB(); }
+  });
+  const end = e => {
+    tp.delete(e.pointerId); svg.classList.remove('drag');
+    if (tp.size === 0 && moved <= 6 && down) { const g = document.elementFromPoint(e.clientX, e.clientY)?.closest('.nd'); trSel = g ? g.dataset.id : null; if (g) SND.ui(); drawTree(); }
+    if (tp.size === 0) down = null;
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  svg.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.12 : .89); }, {passive:false});
+}
+
+/* ---------- dev controls ---------- */
+let devSpeed = 1, godThrone = false, fps = 60;
+const rerollTrait = () => { const pool = TRAITS.filter(x => x.id !== S.trait); S.trait = pool[Math.floor(Math.random() * pool.length)].id; };
+const DEV = [
+  ['Souls', [['+1K', () => S.souls += 1e3], ['+1M', () => S.souls += 1e6], ['×10', () => S.souls *= 10], ['Zero', () => S.souls = 0]]],
+  ['Dread', [['+5', () => { S.dread += 5; S.dreadTotal += 5; }], ['+50', () => { S.dread += 50; S.dreadTotal += 50; }]]],
+  ['Game speed', [1, 2, 5, 10].map(v => [`${v}×`, () => devSpeed = v, () => devSpeed === v])],
+  ['Hero', [['Kill', () => { if (H.alive) H.hp = -1e300; }], ['Heal', () => H.hp = hero(S.heroLv).max], ['Level +1', () => { S.heroLv++; H.hp = hero(S.heroLv).max; }], ['Level −1', () => { S.heroLv = Math.max(1, S.heroLv - 1); H.hp = Math.min(H.hp, hero(S.heroLv).max); }], ['Fill XP', () => { if (H.alive) { heroXp(xpReq(S.heroLv) - H.xp); flushXp(); } }], ['Reroll trait', rerollTrait]]],
+  ['Portals', [['Seal all (last stand)', () => portals.forEach(p => p.sealed = sealTime())], ['Unseal all', () => portals.forEach(p => p.sealed = 0)]]],
+  ['Horde', [['+500 minions', () => { for (let i = 0; i < 500; i++) { const a = Math.random() * 6.28, r = 6 + Math.random() * 12; spawn(pickType(), Math.cos(a) * r, Math.sin(a) * r); } }], ['Clear', () => pools.forEach(p => p.n = 0)], ['Unlock pacts', () => { for (const k of ['imps','archers','wraiths','bloaters','brutes']) S.up[k] = 1; }], ['Upgrades +5', () => { for (const k of ['rate','claws','hide','harvest']) S.up[k] += 5; }]]],
+  ['Skills and run', [['Reset cooldowns', () => SK.forEach(k => k.c = 0)], ['God throne', () => godThrone = !godThrone, () => godThrone], ['Force defeat', () => { if (!over) defeat(); }]]],
+];
+$('devBody').innerHTML = DEV.map(([g, bs], gi) => `<div class="g"><span>${g}</span>${bs.map((b, bi) => `<button data-g="${gi}" data-b="${bi}">${b[0]}</button>`).join('')}</div>`).join('');
+const markDev = () => document.querySelectorAll('#devBody button').forEach(el => { const b = DEV[el.dataset.g][1][el.dataset.b]; el.classList.toggle('on', !!(b[2] && b[2]())); });
+$('devBody').addEventListener('click', e => { const el = e.target.closest('button'); if (!el) return; DEV[el.dataset.g][1][el.dataset.b][1](); save(); refreshUps(); markDev(); });
+function toggleDev(on){ const d = $('dev'); on = on ?? !d.classList.contains('on'); d.classList.toggle('on', on); $('devBtn').setAttribute('aria-pressed', on); markDev(); }
+$('devBtn').addEventListener('click', () => toggleDev()); $('devX').addEventListener('click', () => toggleDev(false));
+addEventListener('keydown', e => { if (e.key === '`' || e.key === '~') toggleDev(); if (e.key === 'Escape' && $('tree').classList.contains('on')) closeTree(); });
+
+/* soft tick on every button */
+document.addEventListener('click', e => { if (e.target.closest('button:not(:disabled)')) SND.ui(); }, true);
 
 /* ---------- UI: skills ---------- */
 $('skills').innerHTML = SK.map((k, i) => `<button class="sk" id="k-${i}" title="${k.d}" aria-label="${k.n}: ${k.d}"><kbd>${k.k}</kbd><b>${k.n}</b><small id="kt-${i}">Ready</small><span class="cd" id="kc-${i}"></span></button>`).join('') +
@@ -678,7 +919,7 @@ function useSkill(i){
   if (i === 3) { summon(); return; }
   const k = SK[i]; if (k.c > 0) return;
   if (k.id === 'frenzy') { setMode(mode === 'frenzy' ? null : 'frenzy'); return; }
-  k.t = k.dur; k.c = k.cd; SND.cast(); addShake(.3);
+  k.t = k.dur; k.c = k.cd * (1 - tm('cd')); SND.cast(); addShake(.3);
   log(k.id === 'rage' ? 'Bloodrage! The horde forgets fear, and armour' : 'Soul feast: every death pays triple');
 }
 function summon(){
@@ -731,7 +972,7 @@ stage.addEventListener('pointerdown', e => {
     for (const p of portals) { const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < bd) { bd = d; best = p; } }
     if (!best) { log('Tap closer to a portal'); return; }
     const broke = best.sealed > 0;
-    best.frenzy = SK[0].dur; best.sealed = 0; SK[0].t = SK[0].dur; SK[0].c = SK[0].cd; SND.cast(); addShake(.35);
+    best.frenzy = SK[0].dur; best.sealed = 0; SK[0].t = SK[0].dur; SK[0].c = SK[0].cd * (1 - tm('cd')); SND.cast(); addShake(.35);
     log(`Frenzy! ${cap1(best.name)} ${broke ? 'bursts its seal and ' : ''}pours out minions`); setMode(null);
   }
 });
@@ -762,7 +1003,8 @@ function frame(now){
   const real = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
   slowT = Math.max(0, slowT - real);
   const ts = slowT > .5 ? .18 : slowT > 0 ? .18 + (1 - slowT / .5) * .82 : 1;
-  const dt = over ? 0 : real * ts; t += dt;
+  const dt = over ? 0 : real * ts * devSpeed; t += dt;
+  if (real > 0) fps = fps * .95 + (1 / real) * .05;
   wBudget = Math.min(12, wBudget + (MOB ? 3 : 6));
   const st = hero(S.heroLv), L = legion(), dm = dmgM();
   for (const k of SK) { k.t = Math.max(0, k.t - dt); k.c = Math.max(0, k.c - dt); }
@@ -786,7 +1028,7 @@ function frame(now){
   }
   const warded = openPortals().length > 0;
   if (H.alive && !warded && !lastStand && !over) startLastStand();
-  if (lastStand && warded) { lastStand = false; log('A seal bursts! Your wards rise again'); }
+  if (lastStand && warded) { lastStand = false; $('vign').classList.remove('on'); log('A seal bursts! Your wards rise again'); banner('Wards restored', 'A seal bursts open', 'blue'); SND.chime(); }
   if (warded !== wasWarded) { wasWarded = warded; if (warded) playFx(wardFx, 0, 0, WARD, .6); }
   dome.visible = domeRim.visible = !lastStand;
   if (tal('bone4') && H.alive && (colT -= dt) <= 0) {
@@ -796,6 +1038,7 @@ function frame(now){
   }
 
   // minions
+  if (dt > 0 && (!MOB || (sepFrame++ & 1) === 0)) separate();
   let fx = 0, fz = 0, wsum = 0, near = 0, touch = 0, dmg = 0;
   for (const p of pools) {
     const T = p.T, spdBase = T.spd * sm * dt * ((T.k === 'ghoul' || T.k === 'imp') && tal('swarm1') ? 1.2 : 1), a = p.mesh.instanceMatrix.array;
@@ -830,8 +1073,8 @@ function frame(now){
   if (H.alive && !over) {
     if (H.shield > 0) dmg = 0;
     if (tal('plague2') && touch >= 25 && H.shield <= 0) dmg += st.max * .015 * dt;
-    const regen = tal('plague4') ? 0 : st.max * .015 * dt;
-    H.hp = Math.min(st.max, H.hp + regen - dmg); dmgSec += dmg;
+    const regen = tal('plague4') ? 0 : st.max * .01 * dt;
+    H.hp = Math.min(st.max, H.hp + regen - dmg); dmgSec += dmg; heroXp(dmg * .45);
     if (dmg > st.max * .04) { H.hit = .15; addShake(.25); }
     let mx = 0, mz = 0;
     const fl = Math.sqrt(fx*fx + fz*fz), crowded = near > 6;
@@ -841,7 +1084,7 @@ function frame(now){
     if (lastStand) {
       const d = toward(0, 0, 1);
       if (crowded) { mx += fx / (fl || 1) * .6; mz += fz / (fl || 1) * .6; }
-      if (d < 3.4) { mx = mz = 0; throneHp -= st.atk / st.swing * dt; status = 'Striking your throne!'; shake = Math.max(shake, CALM ? 0 : .12); crystalPulse = 1; }
+      if (d < 3.4) { mx = mz = 0; if (!godThrone) throneHp -= st.atk / st.swing * dt; status = 'Striking your throne!'; shake = Math.max(shake, CALM ? 0 : .12); crystalPulse = 1; }
       else status = 'Marching on your throne';
       if (throneHp <= 0) defeat();
     } else if (crowded) {
@@ -856,7 +1099,7 @@ function frame(now){
           mx = mz = 0;
           if (tal('swarm3') && H.slow < .6) { H.chan = 0; status = 'Too swarmed to seal'; }
           else { H.chan += dt * (has('warden') ? 2 : 1); status = `Sealing ${p.name}…`; }
-          if (H.chan >= CHANNEL) { p.sealed = sealTime(); p.frenzy = 0; H.chan = 0; H.target = -1; H.raidT = 3; log(`${heroName(S.heroLv)} seals ${p.name}`); pop(p.x, p.z, 3); SND.seal(); }
+          if (H.chan >= CHANNEL) { p.sealed = sealTime(); p.frenzy = 0; H.chan = 0; H.target = -1; H.raidT = 3; heroXp(xpReq(S.heroLv) * .15); log(`${heroName(S.heroLv)} seals ${p.name}`); pop(p.x, p.z, 3); SND.seal(); }
         } else status = `Heading for ${p.name}`;
       } else {
         H.target = -1; H.chan = 0;
@@ -886,6 +1129,7 @@ function frame(now){
     heroG.position.set(H.x, 0, H.z);
     if (Math.abs(H.vx) + Math.abs(H.vz) > .05) heroG.rotation.y = Math.atan2(H.vx, H.vz);
     sword.rotation.y = H.swingT > st.swing - .2 ? t * 30 : 0;
+    if (H.hp > 0) flushXp();
     if (H.hp <= 0) heroDies();
   } else if (!over && (H.respawn -= dt) <= 0) heroRises();
 
@@ -906,6 +1150,8 @@ function frame(now){
   crystalPulse = Math.max(0, crystalPulse - real * 1.5);
   portals.forEach((p, i) => { p.torus.rotation.z = t * (p.sealed > 0 ? 0 : p.frenzy > 0 ? 6 : i % 2 ? .8 : -.8); });
   tickIchor(real * (slowT > 0 ? .3 : 1));
+  if (pillarT > 0) { pillarT = Math.max(0, pillarT - real); const f = pillarT / 1.4; pillar.material.opacity = f * .55; pillar.scale.set(.4 + (1 - f) * 1.2, 1, .4 + (1 - f) * 1.2); } else pillar.material.opacity = 0;
+  for (const sh of shards) if (sh.m.visible) { sh.vy -= 22 * real; sh.m.position.x += sh.vx * real; sh.m.position.y = Math.max(.15, sh.m.position.y + sh.vy * real); sh.m.position.z += sh.vz * real; sh.m.rotation.x += real * 8; sh.m.rotation.y += real * 6; if (sh.m.position.y <= .15) { sh.vx *= .9; sh.vz *= .9; } }
   crystal.rotation.y = t; crystal.position.y = 3.8 + Math.sin(t * 2) * .2; crystal.scale.setScalar(1 + crystalPulse * .5);
   crystal.material.color.setHex(lastStand ? (Math.sin(t * 10) > 0 ? 0xff3b3b : 0xb48cff) : 0xb48cff);
   tLight.intensity = 1.2 + crystalPulse * 1.5;
@@ -938,7 +1184,8 @@ function drawUI(st, L, status){
   $('hName').textContent = heroName(S.heroLv); $('hLv').textContent = 'Level ' + S.heroLv;
   const hp = H.alive ? Math.max(0, H.hp) : 0;
   $('hBar').style.width = (hp / st.max * 100).toFixed(1) + '%';
-  $('hHp').textContent = H.alive ? `${fmt(hp)} / ${fmt(st.max)}` : 'Fallen… rising again';
+  $('hHp').innerHTML = H.alive ? `${fmt(hp)} / ${fmt(st.max)} <span class="xt">· XP ${fmt(H.xp)} / ${fmt(xpReq(S.heroLv))}</span>` : 'Fallen… rising again';
+  $('hXp').style.width = (H.alive ? Math.min(1, H.xp / xpReq(S.heroLv)) * 100 : 0).toFixed(1) + '%';
   const tag = $('hTag'), enc = H.alive && H.slow < .6; tag.textContent = enc ? 'Encircled: slowed' : status; tag.classList.toggle('on', H.alive && (enc || !!status));
   const tr = trait(); $('hTrait').innerHTML = tr ? `<b>${tr.n}</b><span>: ${tr.d}</span>` : '<span>No trait yet. Later heroes roll one.</span>';
   const ready = [1 - H.swingT / st.swing, 1, 1 - H.dashT / 5, 1 - H.novaT / 7, H.shield > 0 ? 1 : 1 - H.shieldT / 14];
@@ -962,14 +1209,19 @@ function drawUI(st, L, status){
   SK.forEach((k, i) => {
     $('k-' + i).classList.toggle('on', k.t > 0);
     $('kt-' + i).textContent = k.t > 0 ? `Active ${Math.ceil(k.t)}s` : k.c > 0 ? `${Math.ceil(k.c)}s` : 'Ready';
-    $('kc-' + i).style.height = (k.t > 0 ? 0 : k.c / k.cd * 100) + '%';
+    $('kc-' + i).style.height = (k.t > 0 ? 0 : Math.min(1, k.c / k.cd) * 100) + '%';
   });
   const sb = $('k-3'); sb.disabled = !lastStand; sb.classList.toggle('big', lastStand);
   $('kt-3').textContent = lastStand ? (MOB ? 'Tap fast!' : 'Mash it!') : 'Last stand';
   refreshUps();
   $('openSheet').classList.toggle('ok', anyAfford || S.dread > 0);
+  if ($('dev').classList.contains('on')) $('devStats').textContent = `fps ${fps.toFixed(0)} · speed ${devSpeed}×${godThrone ? ' · god throne' : ''}
+bodies ${pools.map(p => p.T.k.slice(0, 3) + ' ' + p.n).join(' · ')}
+corpses ${cCount} · wisps ${wN} · portals ${portals.length}
+hero gen ${S.gen} lv ${S.heroLv} ${H.alive ? 'hp ' + fmt(H.hp) + ' xp ' + fmt(H.xp) + '/' + fmt(xpReq(S.heroLv)) : 'dead'} · ${S.trait || 'no trait'} · slow ${H.slow.toFixed(2)}
+mods ${Object.entries(TM).map(([k, v]) => k + ' +' + Math.round(v * 100) + '%').join(' · ') || 'none'}`;
 }
-applyStartTalents();
+recomputeMods(); applyStartTalents();
 log(`${heroName(S.heroLv)} enters your realm. Level ${S.heroLv}.`);
 requestAnimationFrame(frame);
 }
