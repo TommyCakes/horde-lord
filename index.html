@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Horde Lord</title>
-<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. Includes a branching passive skill tree and dev controls. A reverse Vampire Survivors, horde idle roguelite.">
+<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. Includes realms with champion bosses that change the arena colours and unlock new minions, a branching passive skill tree and dev controls. A reverse Vampire Survivors, horde idle roguelite.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +30,9 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .hud{position:absolute;left:12px;right:12px;top:calc(10px + var(--st));display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
 .card{background:rgba(15,11,22,.8);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 .hero{flex:1 1 300px;max-width:480px}
+.realm{font-size:13px;color:var(--muted);margin-bottom:2px;display:flex;justify-content:space-between;gap:8px}
+.realm b{color:var(--ward);font-weight:600}
+.realm.ch b{color:var(--fire)}
 .nm{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 .nm span:last-child{color:var(--muted);white-space:nowrap}
 .bar{height:10px;border-radius:5px;background:#2a2033;margin-top:6px;overflow:hidden}
@@ -124,6 +127,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <main class="stage" id="stage">
   <div class="hud">
     <div class="card hero">
+      <div class="realm" id="hRealm"></div>
       <div class="nm"><span id="hName">Sir Aldric the Bright</span><span id="hLv">Level 1</span></div>
       <div class="bar"><i id="hBar"></i></div>
       <div class="xpb"><i id="hXp"></i></div>
@@ -272,7 +276,7 @@ const ARENA = 20, CAP = MOB ? 2500 : 4000, KEY = 'hordelord-v1', MAXPLACED = 8, 
 
 /* ---------- state ---------- */
 const freshUp = () => ({rate:0,claws:0,hide:0,harvest:0,haste:0,legion:0,imps:0,archers:0,wraiths:0,bloaters:0,brutes:0});
-const fresh = () => ({souls:0, heroLv:1, gen:1, slain:0, placed:[], trait:null, dread:0, dreadTotal:0, tal:[], runs:0, best:1, up:freshUp()});
+const fresh = () => ({souls:0, heroLv:1, gen:1, realm:1, realmMax:1, champ:false, slain:0, placed:[], trait:null, dread:0, dreadTotal:0, tal:[], runs:0, best:1, up:freshUp()});
 let S = fresh();
 try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); S = {...fresh(), ...d, placed:Array.isArray(d.placed) ? d.placed : [], tal:Array.isArray(d.tal) ? d.tal : [], up:{...freshUp(), ...(d.up||{})}}; if (d.dreadTotal === undefined) S.dreadTotal = S.dread || 0; } } catch(e) {}
 S.best = Math.max(S.best || 1, S.heroLv); if (!S.gen) S.gen = S.slain + 1;
@@ -280,22 +284,34 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const tal = id => S.tal.includes(id);
 
 /* ---------- content ---------- */
+const REALMS = [
+  {n:'The Drowned Marches', champ:'Captain Brannoc, Shield of the Marches', deep:0x04051a, mid:0x0a216b, hi:0x4cccff, ground:0x241b2e, glow:[.2,.5,.85], fog:0x0b0a18, bub:0x9fe6ff, bg:['#1d1630','#0a0810']},
+  {n:'The Ashen Kingdom', champ:'Lady Seraphine, the Flame Warden', deep:0x1e0500, mid:0x8a1f04, hi:0xffa030, ground:0x2a1a16, glow:[.85,.35,.08], fog:0x140806, bub:0xffc070, bg:['#2a130c','#0d0605']},
+  {n:'The Frost Reach', champ:'Jarl Hrodric the Unthawed', deep:0x0b1a2a, mid:0x4f8fb5, hi:0xe6f8ff, ground:0x2b3242, glow:[.6,.78,.95], fog:0x0d1218, bub:0xffffff, bg:['#1a2433','#080b10']},
+  {n:'The Verdant Rot', champ:'Saint Ilsabet of the Thorn', deep:0x050f02, mid:0x356b0b, hi:0xb8ff45, ground:0x1d2418, glow:[.45,.8,.12], fog:0x080d05, bub:0xd4ff8a, bg:['#16200f','#060804']},
+  {n:'The Gilded Capital', champ:'Aurelian, the High King', deep:0x1c1203, mid:0x9a6a12, hi:0xffeb8c, ground:0x332a20, glow:[.9,.7,.3], fog:0x100c06, bub:0xfff0b0, bg:['#2b2214','#0c0905']},
+];
+const realmIx = () => Math.min(REALMS.length - 1, (S.realm || 1) - 1);
+const realmName = () => REALMS[realmIx()].n + ((S.realm || 1) > REALMS.length ? ` ${roman(S.realm - REALMS.length + 1)}` : '');
 const TYPES = [
   {k:'ghoul',   n:'Ghoul',       spd:2.2, hp:3,   dmg:1,  soul:1,   sc:1,   ring:0,  y:.4,  w:10, col:0x9d72ff},
   {k:'imp',     n:'Imp',         spd:4.0, hp:1.2, dmg:.6, soul:.6,  sc:.8,  ring:0,  y:.35, w:7,  col:0xff4a3d, pact:'imps'},
   {k:'archer',  n:'Bone archer', spd:2.0, hp:1.5, dmg:.9, soul:1.2, sc:1,   ring:5,  y:.45, w:4,  col:0xe8dcc4, pact:'archers', range:7.6},
-  {k:'wraith',  n:'Wraith',      spd:5.6, hp:.8,  dmg:.7, soul:.8,  sc:.9,  ring:0,  y:1.6, w:5,  col:0x6fe3ff, pact:'wraiths'},
+  {k:'wraith',  n:'Wraith',      spd:5.6, hp:.8,  dmg:.7, soul:.8,  sc:.9,  ring:0,  y:1.6, w:5,  col:0x6fe3ff, pact:'wraiths', fly:true},
   {k:'bloater', n:'Bloater',     spd:1.1, hp:6,   dmg:0,  soul:4,   sc:1.3, ring:0,  y:.55, w:2,  col:0xc6d14a, pact:'bloaters', burst:30},
   {k:'brute',   n:'Brute',       spd:1.3, hp:20,  dmg:5,  soul:6,   sc:1.7, ring:.5, y:.6,  w:2,  col:0x3fa86a, pact:'brutes'},
+  {k:'hound',   n:'Hellhound',   spd:4.8, hp:2.5, dmg:1.5, soul:1.4, sc:.9, ring:0,  y:.3,  w:6,  col:0xff7a2a, realm:2},
+  {k:'gargoyle',n:'Gargoyle',    spd:2.6, hp:10,  dmg:2,  soul:3,   sc:1.2, ring:0,  y:1.9, w:3,  col:0x9aa3b5, realm:3, fly:true},
+  {k:'lich',    n:'Lich',        spd:1.6, hp:4,   dmg:2.6, soul:3,  sc:1.1, ring:6,  y:.55, w:2,  col:0x7dff8a, realm:4, range:9.5},
 ];
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const UP = [
-  {id:'rate',    g0:'Upgrades', n:'Summoning chant', d:'+25% spawn rate at every portal', b:10, g:1.45},
-  {id:'claws',   n:'Sharper claws',   d:'+30% minion damage', b:15, g:1.5},
-  {id:'hide',    n:'Thicker hide',    d:'+35% minion health: survive one more swing', b:15, g:1.5},
-  {id:'harvest', n:'Soul harvest',    d:'+30% souls from every corpse', b:25, g:1.55},
+  {id:'rate',    g0:'Upgrades', n:'Summoning chant', d:'+25% spawn rate at every portal', b:10, g:1.55},
+  {id:'claws',   n:'Sharper claws',   d:'+30% minion damage', b:15, g:1.6},
+  {id:'hide',    n:'Thicker hide',    d:'+35% minion health: survive one more swing', b:15, g:1.6},
+  {id:'harvest', n:'Soul harvest',    d:'+25% souls from every corpse', b:25, g:1.7},
   {id:'haste',   n:'Hellhaste',       d:'+10% minion speed: catch a fleeing hero', b:40, g:1.8, max:12},
-  {id:'legion',  n:'Legion',          d:'Each body becomes a squad: ×3 minions per body', b:800, g:9},
+  {id:'legion',  n:'Legion',          d:'Each body becomes a squad: ×3 minions per body', b:800, g:14},
   {id:'imps',    g0:'Pacts', n:'Pact of imps', t:1, d:'Fast, fragile red swarmers', b:250, g:1, max:1},
   {id:'archers', n:'Pact of bone',    t:2, d:'Archers that stand off and shoot from range', b:900, g:1, max:1},
   {id:'wraiths', n:'Pact of the veil', t:3, d:'Flying wraiths, the fastest thing in the arena', b:2500, g:1, max:1},
@@ -361,13 +377,16 @@ const legion = () => Math.pow(3, S.up.legion);
 const dmgM = () => Math.pow(1.3, S.up.claws) * dreadM() * (1 + tm('dmg'));
 const hpM = () => Math.pow(1.35, S.up.hide) * (1 + tm('hp'));
 const spdM = () => (1 + .1 * S.up.haste) * (1 + tm('spd'));
-const soulM = () => Math.pow(1.3, S.up.harvest) * (1 + tm('soul'));
+const soulM = () => Math.pow(1.25, S.up.harvest) * (1 + tm('soul'));
 const rate = () => 1.5 * Math.pow(1.25, S.up.rate) * (tal('swarm1') ? 1.5 : 1) * (1 + tm('rate'));
-const hero = L => ({
-  max: 80 * Math.pow(2.1, L-1) * (has('jugg') ? 1.6 : 1), atk: 4 * Math.pow(1.75, L-1),
-  swing: Math.max(.45, 1.1 - .03*L), rad: Math.min(7, 2.6 + .18*L),
-  spd: Math.min(5.8, 3.2 + .12*L) * (has('fleet') ? 1.25 : has('jugg') ? .85 : 1), bounty: 60 * Math.pow(2.05, L-1)
-});
+const hero = L => {   // a fixed schedule: hero N is the same strength whatever your horde looks like
+  const c = S.champ ? 1 : 0;
+  return {
+    max: 80 * Math.pow(1.55, L - 1) * (has('jugg') ? 1.6 : 1) * (c ? 4 : 1), atk: 4 * Math.pow(1.4, L - 1) * (c ? 1.6 : 1),
+    swing: Math.max(.45, 1.1 - .02 * L), rad: Math.min(7, 2.6 + .12 * L) * (c ? 1.25 : 1),
+    spd: Math.min(5.8, 3.2 + .08 * L) * (has('fleet') ? 1.25 : has('jugg') ? .85 : 1), bounty: 50 * Math.pow(1.22, L - 1) * (c ? 5 : 1)
+  };
+};
 function applyStartTalents(){
   if (tal('swarm2')) { S.up.imps = 1; S.up.rate = Math.max(S.up.rate, 5); }
   if (tal('plague1')) S.up.bloaters = 1;
@@ -390,7 +409,7 @@ function fmt(n){
   return (n < 100 ? n.toFixed(n < 10 ? 2 : 1) : Math.floor(n)) + SUF[i];
 }
 function roman(n){ const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; let s=''; for (const [v,r] of m) while(n>=v){s+=r;n-=v;} return s; }
-const heroName = () => (S.gen || 1) === 1 ? 'Sir Aldric the Bright' : `Sir Aldric ${roman(S.gen)}`;   // name by generation, level shown separately
+const heroName = () => S.champ ? REALMS[realmIx()].champ.split(',')[0] : (S.gen || 1) === 1 ? 'Sir Aldric the Bright' : `Sir Aldric ${roman(S.gen)}`;   // name by generation, level shown separately
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
 function log(t){ const el = document.createElement('div'); el.textContent = t; const L = $('log'); L.prepend(el); while (L.children.length > 5) L.lastChild.remove(); }
 
@@ -456,10 +475,10 @@ const moon = new THREE.DirectionalLight(0xbfc8ff, .7); moon.position.set(-12, 30
 /* arena island with a ragged shore, sitting in a sea of glowing ichor */
 const SH = ARENA + 1.6;
 const shore = a => SH + 1.1 * Math.sin(a * 3 + .7) + .7 * Math.sin(a * 7 + 2.1) + .45 * Math.sin(a * 13 + 4) + .25 * Math.sin(a * 23);
-const ichorU = {uT:{value:0}};
+const ichorU = {uT:{value:0}, uD:{value:new THREE.Color(0x04051a)}, uM:{value:new THREE.Color(0x0a216b)}, uH:{value:new THREE.Color(0x4cccff)}};
 const ichor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140, 1, 1), new THREE.ShaderMaterial({uniforms:ichorU,
   vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-  fragmentShader:`uniform float uT;varying vec3 vW;
+  fragmentShader:`uniform float uT;uniform vec3 uD,uM,uH;varying vec3 vW;
   float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
   float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p*=2.03;a*=.5;}return v;}
@@ -468,7 +487,7 @@ const ichor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140, 1, 1), new THREE.
    float d=max(r-s-.95,0.);
    float w=fb(p*.09-uT*.012);
    float m=fb(p*.17+vec2(uT*.03,-uT*.022)+w*1.6);
-   vec3 deep=vec3(.015,.02,.09),mid=vec3(.04,.13,.42),hi=vec3(.3,.8,1.);
+   vec3 deep=uD,mid=uM,hi=uH;
    vec3 c=mix(deep,mid,smoothstep(.32,.78,m));
    float v=fb(p*.33+vec2(-uT*.05,uT*.04)+w);
    c+=hi*smoothstep(.6,.72,v)*.45;
@@ -488,7 +507,7 @@ for (let i = 0; i <= SEG; i++) {
 for (let i = 1; i <= SEG; i++) gIdx.push(0, i % SEG + 1, i);
 for (let i = 0; i < SEG; i++) { const k = i * 2; skIdx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
 const gGeo = new THREE.BufferGeometry(); gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3)); gGeo.setIndex(gIdx); gGeo.computeVertexNormals();
-const ground = new THREE.Mesh(gGeo, new THREE.MeshLambertMaterial({color:0x241b2e})); scene.add(ground);
+const groundM = new THREE.MeshLambertMaterial({color:0x241b2e}), ground = new THREE.Mesh(gGeo, groundM); scene.add(ground);
 const skGeo = new THREE.BufferGeometry(); skGeo.setAttribute('position', new THREE.Float32BufferAttribute(skPos, 3)); skGeo.setAttribute('color', new THREE.Float32BufferAttribute(skCol, 3)); skGeo.setIndex(skIdx); skGeo.computeVertexNormals();
 scene.add(new THREE.Mesh(skGeo, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide})));
 for (const [r, w, o] of [[ARENA, .25, .5], [ARENA*.62, .12, .25], [ARENA*.3, .08, .18]]) {
@@ -498,7 +517,7 @@ for (const [r, w, o] of [[ARENA, .25, .5], [ARENA*.62, .12, .25], [ARENA*.3, .08
 
 /* rocks: spires jutting from the ichor, flat outcrops, boulders on the shore; lit blue from below */
 const rockM = new THREE.MeshLambertMaterial({color:0x3a3046});
-const glowRockM = new THREE.MeshLambertMaterial({vertexColors:true});
+const glowRockM = new THREE.MeshLambertMaterial({vertexColors:true}), glowGeos = [];
 function spireGeo(h, rb, rt, sides, gh = 2.2){
   const g = new THREE.CylinderGeometry(rt, rb, h, sides, 4); const p = g.attributes.position, col = [];
   for (let i = 0; i < p.count; i++) {
@@ -506,7 +525,7 @@ function spireGeo(h, rb, rt, sides, gh = 2.2){
     const k = Math.max(0, 1 - (y + h / 2) / gh) * (gh < 1 ? .55 : 1);   // glow fades up the first ~2 units
     col.push(.22 + k * .2, .17 + k * .5, .27 + k * .75);
   }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.translate(0, h / 2, 0); g.computeVertexNormals(); return g;
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.userData.k = col.filter((_, j) => j % 3 === 0).map(v => (v - .22) / .2); g.translate(0, h / 2, 0); g.computeVertexNormals(); glowGeos.push(g); return g;
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
 for (let i = 0; i < 22; i++) {
@@ -525,10 +544,20 @@ for (let i = 0; i < 26; i++) {
   m.scale.set(s, s * .7, s); m.position.set(Math.cos(a) * r, .2 * s, Math.sin(a) * r); m.rotation.set(rnd(0, .4), rnd(0, 6), rnd(0, .4)); scene.add(m);
 }
 /* bubbles rising and popping in the ichor */
+const bubbleM = new THREE.MeshBasicMaterial({color:0x9fe6ff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false});
 const bubbles = Array.from({length: MOB ? 10 : 18}, () => {
-  const m = new THREE.Mesh(new THREE.RingGeometry(.7, 1, 20), new THREE.MeshBasicMaterial({color:0x9fe6ff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false}));
+  const m = new THREE.Mesh(new THREE.RingGeometry(.7, 1, 20), bubbleM.clone());
   m.rotation.x = -Math.PI / 2; scene.add(m); return {m, t:Math.random() * 2, life:1};
 });
+function applyRealm(){
+  const R = REALMS[realmIx()];
+  ichorU.uD.value.setHex(R.deep); ichorU.uM.value.setHex(R.mid); ichorU.uH.value.setHex(R.hi);
+  groundM.color.setHex(R.ground); scene.fog.color.setHex(R.fog);
+  for (const b of bubbles) b.m.material.color.setHex(R.bub);
+  const sc = skGeo.attributes.color; for (let i = 0; i < sc.count; i++) if (i % 2) sc.setXYZ(i, R.glow[0] * .55, R.glow[1] * .55, R.glow[2] * .55); sc.needsUpdate = true;
+  for (const g of glowGeos) { const c = g.attributes.color, k = g.userData.k; for (let i = 0; i < c.count; i++) { const v = Math.max(0, k[i]); c.setXYZ(i, .22 + v * R.glow[0] * .9, .17 + v * R.glow[1] * .9, .2 + v * R.glow[2] * .9); } c.needsUpdate = true; }
+  $('stage').style.background = `radial-gradient(circle at 50% 45%,${R.bg[0]},${R.bg[1]} 70%)`;
+}
 function tickIchor(dt){
   ichorU.uT.value += dt;
   for (const b of bubbles) {
@@ -612,6 +641,7 @@ ghost.rotation.x = -Math.PI/2; ghost.position.y = .06; ghost.visible = false; sc
 const GEO = {
   ghoul:new THREE.ConeGeometry(.28, .8, 5), imp:new THREE.TetrahedronGeometry(.36), archer:new THREE.BoxGeometry(.22, .9, .22),
   wraith:new THREE.OctahedronGeometry(.32), bloater:new THREE.IcosahedronGeometry(.42), brute:new THREE.DodecahedronGeometry(.42, 0),
+  hound:new THREE.BoxGeometry(.55, .32, .3), gargoyle:new THREE.OctahedronGeometry(.42, 0), lich:new THREE.ConeGeometry(.3, 1.2, 6),
 };
 const pools = TYPES.map(T => {
   const mesh = new THREE.InstancedMesh(GEO[T.k], new THREE.MeshLambertMaterial({color:T.col}), CAP);
@@ -667,7 +697,7 @@ function separate(){
 }
 let sepFrame = 0;
 function pickType(){
-  let tot = 0; const open = pools.filter(p => !p.T.pact || S.up[p.T.pact]);
+  let tot = 0; const open = pools.filter(p => (!p.T.pact || S.up[p.T.pact]) && (!p.T.realm || (S.realmMax || 1) >= p.T.realm));
   const w = p => p.T.w * (p.T.k === 'bloater' && tal('plague3') ? 2 : 1);
   for (const p of open) tot += w(p);
   let r = Math.random() * tot;
@@ -676,7 +706,8 @@ function pickType(){
 }
 
 /* ---------- run state ---------- */
-const newHero = () => ({x:0, z:0, hp:hero(S.heroLv).max, alive:true, swingT:.8, novaT:5, dashT:3, shieldT:6, shield:0, auraT:1, respawn:0, slow:1, vx:0, vz:0, target:-1, raidT:12, wx:8, wz:0, wanderT:0, chan:0, hit:0, xp:0});
+const newHero = () => ({x:0, z:0, hp:hero(S.heroLv).max, alive:true, swingT:.8, novaT:5, dashT:3, shieldT:6, shield:0, auraT:1, respawn:0, slow:1, vx:0, vz:0, target:-1, raidT:12, wx:8, wz:0, wanderT:0, chan:0, hit:0, xp:0, inDps:0});
+const GRACE = 100, canSeal = () => S.heroLv >= 2 && (S.runT || 0) >= GRACE;   // a new run gets a breather before raids begin
 const xpReq = L => hero(L).max * .9;
 let pendXp = 0;
 function heroXp(v){ if (H.alive) pendXp += v; }
@@ -707,8 +738,8 @@ function heroAttack(rad, dmg, only){
     for (let i = p.n - 1; i >= 0; i--) {
       const dx = p.x[i] - H.x, dz = p.z[i] - H.z;
       if (dx*dx + dz*dz < r2) { p.hp[i] -= m; if (p.hp[i] <= 0) {
-        gain(p.T.soul * soulM() * legion() * p.sz[i]); if (tal('swarm4') && Math.random() < .15) rise.push(p.x[i], p.z[i]);
-        heroXp(p.T.soul * L * p.sz[i] * 1.5); kill(p, i, true); kills++; } }
+        gain(p.T.soul * soulM() * Math.sqrt(L) * p.sz[i]); if (tal('swarm4') && Math.random() < .15) rise.push(p.x[i], p.z[i]);
+        kill(p, i, true); kills++; } }
     }
   }
   for (let i = 0; i < rise.length; i += 2) spawn(pools[0], rise[i], rise[i+1], .4);
@@ -723,38 +754,49 @@ function heroDies(){
   for (let n = 0; n < 40; n++) { wBudget = 40; wisp(H.x + (Math.random() - .5) * 3, H.z + (Math.random() - .5) * 3); }
   log(`${heroName(S.heroLv)} falls. +${fmt(st.bounty * (SK[2].t > 0 ? 3 : 1) * dreadM())} souls`);
   if (lastStand) { lastStand = false; $('vign').classList.remove('on'); for (const p of portals) p.sealed = 0; playFx(wardFx, 0, 0, 14, 1); log('The seals shatter. Your wards rise again'); setTimeout(() => banner('You survive', 'The seals shatter and your wards rise', 'blue'), 1500); }
-  // the kingdom answers your horde: the next hero is at least strong enough to last ~25s against it
-  const need = dps * 25, worthy = need > 80 ? Math.ceil(1 + Math.log(need / 80) / Math.log(2.1)) : 1;
-  const next = Math.min(S.heroLv + 4, Math.max(S.heroLv + 1, worthy));
-  if (next > S.heroLv + 1) log(`The kingdom sends a mightier champion: level ${next}`);
-  S.heroLv = next; S.gen = (S.gen || 1) + 1; S.best = Math.max(S.best, S.heroLv); save();
+  const wasChamp = S.champ;
+  S.heroLv++; S.gen = (S.gen || 1) + 1; S.best = Math.max(S.best, S.heroLv);
+  if (wasChamp) conquer();
+  S.champ = S.gen % 10 === 0;
+  save();
+}
+function conquer(){
+  const old = realmName(); S.realm = (S.realm || 1) + 1; S.realmMax = Math.max(S.realmMax || 1, S.realm);
+  S.dread += 3; S.dreadTotal += 3; S.conq = (S.conq || 0) + 1;
+  const T = TYPES.find(t => t.realm === S.realm);
+  log(`${old} is conquered! +3 Dread${T ? `. ${T.n}s join your horde` : ''}`);
+  setTimeout(() => { applyRealm(); flash('rgba(255,255,255,.85)'); addShake(1); SND.chime(); SND.rise(); banner('Realm conquered', `Onward to ${realmName()}${T ? ` · ${T.n}s join you` : ''} · +3 Dread`); }, 1400);
 }
 function heroRises(){
   const prev = S.trait, pool = TRAITS.filter(x => x.id !== prev);
   S.trait = S.heroLv >= 2 ? pool[Math.floor(Math.random() * pool.length)].id : null;
   H = newHero(); spawnAt(); heroG.visible = true;
+  heroG.scale.setScalar(S.champ ? 1.6 : 1); goldM.color.setHex(S.champ ? 0xff6a4a : 0xffd36a);
   const learn = HSK.find(h => h.lv === S.heroLv), tr = trait();
   log(`${heroName(S.heroLv)} rises: level ${S.heroLv}${tr ? `, ${tr.n}` : ''}${learn ? `. Learns ${learn.n}` : ''}`);
   pillar.position.x = H.x; pillar.position.z = H.z; pillarT = 1.4; playFx(novaFx, H.x, H.z, 6, .7); addShake(.35); SND.rise();
-  banner(`${heroName(S.heroLv)} rises`, `Level ${S.heroLv}${tr ? ' · ' + tr.n : ''}${learn ? ' · learns ' + learn.n : ''}`);
+  if (S.champ) { banner(heroName(), `Champion of ${realmName()} · level ${S.heroLv}${tr ? ' · ' + tr.n : ''}`, 'red'); SND.horn(); addShake(.8); flash('rgba(255,90,60,.45)'); }
+  else banner(`${heroName(S.heroLv)} rises`, `Level ${S.heroLv}${tr ? ' · ' + tr.n : ''}${learn ? ' · learns ' + learn.n : ''}`);
   save();
 }
 function startLastStand(){
   lastStand = true; const st = hero(S.heroLv);
-  throneMax = throneHp = st.atk / st.swing * 22 * (tal('bone2') ? 2 : 1) * (1 + tm('throne'));
+  throneMax = throneHp = st.atk / st.swing * 32 * (tal('bone2') ? 2 : 1) * (1 + tm('throne'));
   playFx(wardFx, 0, 0, WARD, .6); addShake(.9); SND.horn(); flash('rgba(255,60,40,.55)'); $('vign').classList.add('on'); banner('Last stand', MOB ? 'Tap Summon to defend your throne' : 'Mash Space to summon at your throne', 'red');
   log(`Every portal is sealed. Your wards fall! ${MOB ? 'Tap Summon' : 'Summon with Space'}`);
 }
-function defeat(){
-  over = true; lastStand = false; addShake(1.6); SND.fail(); flash('rgba(255,40,30,.8)'); shatter(); crystal.visible = false; banner('Your throne falls', '', 'red');
-  const gainD = Math.max(1, S.heroLv - 1);
+const dreadFor = () => Math.max(1, S.heroLv - 1);
+function defeat(abdicate){
+  over = true; lastStand = false; addShake(1.6); SND.fail(); flash('rgba(255,40,30,.8)'); shatter(); crystal.visible = false; banner(abdicate ? 'You abandon the throne' : 'Your throne falls', '', 'red');
+  $('oTitle').textContent = abdicate ? 'You abandon the throne' : 'Your throne is broken';
+  const gainD = dreadFor();
   S.dread += gainD; S.dreadTotal += gainD; S.runs++; save();
-  $('oText').innerHTML = `<b>${heroName(S.heroLv)}</b> shattered it after you slew <b>${S.slain}</b> hero${S.slain === 1 ? '' : 'es'} this run.`;
+  $('oText').innerHTML = `${abdicate ? 'You walked away' : `<b>${heroName()}</b> shattered it`} in <b>${realmName()}</b> after slaying <b>${S.slain}</b> hero${S.slain === 1 ? '' : 'es'}${S.conq ? ` and conquering <b>${S.conq}</b> realm${S.conq === 1 ? '' : 's'}` : ''}.`;
   $('oDread').innerHTML = `You gain <b>${gainD} Dread</b> to spend on the Dark Lord tree. Every Dread ever earned also gives +10% souls and damage.`;
   setTimeout(() => { $('over').classList.add('on'); $('oBtn').focus(); }, 1700);
 }
 function newRun(keepMeta){
-  const meta = keepMeta ? {dread:S.dread, dreadTotal:S.dreadTotal, tal:S.tal, runs:S.runs, best:S.best} : {};
+  const meta = keepMeta ? {dread:S.dread, dreadTotal:S.dreadTotal, tal:S.tal, runs:S.runs, best:S.best, realmMax:S.realmMax} : {};
   S = {...fresh(), ...meta}; applyStartTalents(); save();
   for (const p of pools) p.n = 0; cCount = 0; wN = 0;
   while (portals.length > 4) scene.remove(portals.pop().g);
@@ -762,7 +804,8 @@ function newRun(keepMeta){
   for (const k of SK) { k.t = 0; k.c = 0; }
   lastStand = false; over = false; colT = 40; H = newHero(); spawnAt(); heroG.visible = true; crystal.visible = true; shards.forEach(sh => sh.m.visible = false); $('vign').classList.remove('on'); recomputeMods();
   $('log').innerHTML = ''; $('over').classList.remove('on'); setMode(null); buildTal();
-  log(`${heroName(1)} enters your realm.${S.tal.length ? ` ${S.tal.length} talents carry over.` : ''}`);
+  heroG.scale.setScalar(1); goldM.color.setHex(0xffd36a); applyRealm();
+  log(`${heroName(1)} enters ${realmName()}.${S.tal.length ? ` ${S.tal.length} talents carry over.` : ''}`);
 }
 $('oBtn').addEventListener('click', () => newRun(true));
 $('oTal').addEventListener('click', () => { newRun(true); openTree(); });
@@ -770,14 +813,16 @@ $('oTal').addEventListener('click', () => { newRun(true); openTree(); });
 /* ---------- UI: panel ---------- */
 function buildUps(){
   const place = `<h2>Portals</h2><button class="up" id="u-place"><span class="n">Raise a portal <span class="lv" id="l-place"></span></span><span class="c" id="c-place"></span><span class="d">${MOB ? 'Tap' : 'Click'} the arena to open a new gate. More gates means more for him to seal.</span></button>`;
+  const spoils = `<h2>Realm spoils</h2>` + TYPES.filter(T => T.realm).map(T => { const R = REALMS[T.realm - 2]; return `<div class="up own" style="cursor:default"><span class="n"><i style="background:${hex(T.col)}"></i>${T.n}s</span><span class="c">${(S.realmMax || 1) >= T.realm ? 'Unlocked' : 'Locked'}</span><span class="d">${(S.realmMax || 1) >= T.realm ? 'Fight for you in every run.' : `Conquer ${R.n} by slaying ${R.champ.split(',')[0]}.`}</span></div>`; }).join('');
   $('ups').innerHTML = place + UP.map(u => (u.g0 ? `<h2>${u.g0}</h2>` : '') +
-    `<button class="up" id="u-${u.id}" data-id="${u.id}"><span class="n">${u.t !== undefined ? `<i style="background:${hex(TYPES[u.t].col)}"></i>` : ''}${u.n} <span class="lv" id="l-${u.id}"></span></span><span class="c" id="c-${u.id}"></span><span class="d">${u.d}</span></button>`).join('');
+    `<button class="up" id="u-${u.id}" data-id="${u.id}"><span class="n">${u.t !== undefined ? `<i style="background:${hex(TYPES[u.t].col)}"></i>` : ''}${u.n} <span class="lv" id="l-${u.id}"></span></span><span class="c" id="c-${u.id}"></span><span class="d">${u.d}</span></button>`).join('') + spoils;
 }
 function buildTal(){
   const keys = S.tal.filter(id => NODES[id] && NODES[id].type !== 'minor').map(id => NODES[id].n);
   $('tal').innerHTML = `<p class="note">Lose a run to earn Dread: one per hero level you beat. Spend it on a branching passive tree of Swarm, Plague and Bone, with crossroads between them.</p>
     <button class="btn" id="openTree" style="width:100%;margin-top:12px">Open the Dark Lord tree${S.dread ? ` · ${S.dread} Dread` : ''}</button>
-    <p class="note">${S.tal.length ? `${S.tal.length} nodes allocated${keys.length ? `. Notables: ${keys.join(', ')}` : ''}.` : 'Nothing allocated yet.'}</p>`;
+    <p class="note">${S.tal.length ? `${S.tal.length} nodes allocated${keys.length ? `. Notables: ${keys.join(', ')}` : ''}.` : 'Nothing allocated yet.'}</p>
+    <p class="note">Stuck against a hero you can't beat? Walk away and take your Dread now.</p><button class="btn alt" id="abdicate" style="width:100%;margin-top:8px">End this run for ${dreadFor()} Dread</button>`;
 }
 let anyAfford = false;
 function refreshUps(){
@@ -804,7 +849,13 @@ $('ups').addEventListener('click', e => {
   if (u.t !== undefined) log(`${TYPES[u.t].n}s answer your call`);
   save(); refreshUps();
 });
-$('tal').addEventListener('click', e => { if (e.target.closest('#openTree')) openTree(); });
+let abArm = false;
+$('tal').addEventListener('click', e => {
+  if (e.target.closest('#openTree')) openTree();
+  const ab = e.target.closest('#abdicate'); if (!ab || over) return;
+  if (!abArm) { abArm = true; ab.textContent = `Sure? End the run for ${dreadFor()} Dread`; setTimeout(() => { abArm = false; buildTal(); }, 3000); return; }
+  abArm = false; openSheet(false); defeat(true);
+});
 function showTab(w){
   $('tabH').setAttribute('aria-selected', w === 'ups'); $('tabD').setAttribute('aria-selected', w === 'tal');
   $('ups').hidden = w !== 'ups'; $('tal').hidden = w !== 'tal';
@@ -888,7 +939,7 @@ $('trClose').addEventListener('click', closeTree);
 }
 
 /* ---------- dev controls ---------- */
-let devSpeed = 1, godThrone = false, fps = 60;
+let devSpeed = 1, godThrone = false, fps = 60, lastNear = 0;
 const rerollTrait = () => { const pool = TRAITS.filter(x => x.id !== S.trait); S.trait = pool[Math.floor(Math.random() * pool.length)].id; };
 const DEV = [
   ['Souls', [['+1K', () => S.souls += 1e3], ['+1M', () => S.souls += 1e6], ['×10', () => S.souls *= 10], ['Zero', () => S.souls = 0]]],
@@ -897,6 +948,7 @@ const DEV = [
   ['Hero', [['Kill', () => { if (H.alive) H.hp = -1e300; }], ['Heal', () => H.hp = hero(S.heroLv).max], ['Level +1', () => { S.heroLv++; H.hp = hero(S.heroLv).max; }], ['Level −1', () => { S.heroLv = Math.max(1, S.heroLv - 1); H.hp = Math.min(H.hp, hero(S.heroLv).max); }], ['Fill XP', () => { if (H.alive) { heroXp(xpReq(S.heroLv) - H.xp); flushXp(); } }], ['Reroll trait', rerollTrait]]],
   ['Portals', [['Seal all (last stand)', () => portals.forEach(p => p.sealed = sealTime())], ['Unseal all', () => portals.forEach(p => p.sealed = 0)]]],
   ['Horde', [['+500 minions', () => { for (let i = 0; i < 500; i++) { const a = Math.random() * 6.28, r = 6 + Math.random() * 12; spawn(pickType(), Math.cos(a) * r, Math.sin(a) * r); } }], ['Clear', () => pools.forEach(p => p.n = 0)], ['Unlock pacts', () => { for (const k of ['imps','archers','wraiths','bloaters','brutes']) S.up[k] = 1; }], ['Upgrades +5', () => { for (const k of ['rate','claws','hide','harvest']) S.up[k] += 5; }]]],
+  ['Realm', [['Next hero is champion', () => { S.gen = Math.ceil(S.gen / 10) * 10 - 1; }], ['Conquer realm', () => { conquer(); buildUps(); }], ['Unlock realm minions', () => { S.realmMax = Math.max(S.realmMax || 1, 4); buildUps(); }]]],
   ['Skills and run', [['Reset cooldowns', () => SK.forEach(k => k.c = 0)], ['God throne', () => godThrone = !godThrone, () => godThrone], ['Force defeat', () => { if (!over) defeat(); }]]],
 ];
 $('devBody').innerHTML = DEV.map(([g, bs], gi) => `<div class="g"><span>${g}</span>${bs.map((b, bi) => `<button data-g="${gi}" data-b="${bi}">${b[0]}</button>`).join('')}</div>`).join('');
@@ -1008,6 +1060,7 @@ function frame(now){
   wBudget = Math.min(12, wBudget + (MOB ? 3 : 6));
   const st = hero(S.heroLv), L = legion(), dm = dmgM();
   for (const k of SK) { k.t = Math.max(0, k.t - dt); k.c = Math.max(0, k.c - dt); }
+  if (!over) S.runT = (S.runT || 0) + dt;
   summonCd = Math.max(0, summonCd - dt);
   const rage = SK[1].t > 0;
   if (rage !== rageOn) { rageOn = rage; for (const p of pools) p.mesh.material.emissive.setHex(rage ? 0x8a1010 : 0); }
@@ -1042,7 +1095,7 @@ function frame(now){
   let fx = 0, fz = 0, wsum = 0, near = 0, touch = 0, dmg = 0;
   for (const p of pools) {
     const T = p.T, spdBase = T.spd * sm * dt * ((T.k === 'ghoul' || T.k === 'imp') && tal('swarm1') ? 1.2 : 1), a = p.mesh.instanceMatrix.array;
-    const range = T.range ? T.range + (tal('bone3') ? 2 : 0) : 0, crBase = range || (1.7 + T.ring), fly = T.k === 'wraith';
+    const range = T.range ? T.range + (tal('bone3') ? 2 : 0) : 0, crBase = range || (1.7 + T.ring), fly = !!T.fly;
     const tdm = T.dmg * dk * (T.k === 'archer' && tal('bone3') ? 3 : 1), burst = T.burst ? T.burst * dm * L * (rage ? 2 : 1) * (tal('plague3') ? 2 : 1) * (has('fireproof') ? .1 : 1) : 0;
     for (let i = p.n - 1; i >= 0; i--) {
       let x = p.x[i], z = p.z[i], tx, tz; const sz = p.sz[i], s = T.sc * sz, spd = spdBase / (sz > 1 ? 1.6 : 1);
@@ -1054,7 +1107,7 @@ function frame(now){
       if (H.alive) {
         const hx = x - H.x, hz = z - H.z, h2 = hx*hx + hz*hz, cr = crBase + (sz - 1) * .9;
         if (h2 < cr * cr) {
-          if (burst) { dmg += burst; gain(T.soul * soulM() * L); pop(x, z); addShake(.12); SND.pop(); kill(p, i, true); continue; }
+          if (burst) { dmg += burst; gain(T.soul * soulM() * Math.sqrt(L)); pop(x, z); addShake(.12); SND.pop(); kill(p, i, true); continue; }
           dmg += tdm * p.dm[i] * dt; if (!range) touch++;
         }
         if (h2 < 49) { const inv = 1 / (h2 + .4); fx -= hx * inv; fz -= hz * inv; wsum += inv; near++; }
@@ -1074,12 +1127,17 @@ function frame(now){
     if (H.shield > 0) dmg = 0;
     if (tal('plague2') && touch >= 25 && H.shield <= 0) dmg += st.max * .015 * dt;
     const regen = tal('plague4') ? 0 : st.max * .01 * dt;
-    H.hp = Math.min(st.max, H.hp + regen - dmg); dmgSec += dmg; heroXp(dmg * .45);
+    H.hp = Math.min(st.max, H.hp + regen - dmg); dmgSec += dmg; heroXp(xpReq(S.heroLv) * dt / 30);   // he levels roughly every 30s he survives
     if (dmg > st.max * .04) { H.hit = .15; addShake(.25); }
     let mx = 0, mz = 0;
+    // threat read: how long would he last at the damage he is taking right now?
+    H.inDps = H.inDps * .97 + (dt > 0 ? dmg / dt : 0) * .03;
+    const net = H.inDps - (tal('plague4') ? 0 : st.max * .01), ttk = net > 0 ? H.hp / net : Infinity;
+    H.bold = ttk > 25; lastNear = near; H.chanOn = false;
     const fl = Math.sqrt(fx*fx + fz*fz), crowded = near > 6;
     const open = wsum > 0 ? fl / wsum : 1;
     H.slow = near > 20 ? Math.max(has('fleet') ? .7 : .12, Math.min(1, open * (tal('swarm3') ? 1.1 : 2.2))) : 1;
+    if (H.bold) H.slow = Math.max(H.slow, .55);   // an unafraid hero wades through
     const toward = (x, z, w) => { const dx = x - H.x, dz = z - H.z, d = Math.hypot(dx, dz) || 1; mx += dx / d * w; mz += dz / d * w; return d; };
     if (lastStand) {
       const d = toward(0, 0, 1);
@@ -1087,19 +1145,19 @@ function frame(now){
       if (d < 3.4) { mx = mz = 0; if (!godThrone) throneHp -= st.atk / st.swing * dt; status = 'Striking your throne!'; shake = Math.max(shake, CALM ? 0 : .12); crystalPulse = 1; }
       else status = 'Marching on your throne';
       if (throneHp <= 0) defeat();
-    } else if (crowded) {
+    } else if (crowded && !H.bold) {
       mx = fx / (fl || 1); mz = fz / (fl || 1); H.target = -1; H.chan = 0;
     } else {
-      H.raidT -= dt;
+      H.raidT -= dt * (H.bold ? 2 : 1);
       const opens = openPortals();
-      if (S.heroLv >= 2 && H.raidT <= 0 && (H.target < 0 || portals[H.target].sealed > 0) && opens.length) H.target = portals.indexOf(opens[Math.floor(Math.random() * opens.length)]);
+      if (canSeal() && H.raidT <= 0 && (H.target < 0 || portals[H.target].sealed > 0) && opens.length) H.target = portals.indexOf(opens[Math.floor(Math.random() * opens.length)]);
       if (H.target >= 0 && portals[H.target] && portals[H.target].sealed <= 0) {
         const p = portals[H.target], d = toward(p.x, p.z, 1);
         if (d < 2.6) {
-          mx = mz = 0;
+          mx = mz = 0; H.chanOn = true;
           if (tal('swarm3') && H.slow < .6) { H.chan = 0; status = 'Too swarmed to seal'; }
           else { H.chan += dt * (has('warden') ? 2 : 1); status = `Sealing ${p.name}…`; }
-          if (H.chan >= CHANNEL) { p.sealed = sealTime(); p.frenzy = 0; H.chan = 0; H.target = -1; H.raidT = 3; heroXp(xpReq(S.heroLv) * .15); log(`${heroName(S.heroLv)} seals ${p.name}`); pop(p.x, p.z, 3); SND.seal(); }
+          if (H.chan >= CHANNEL) { p.sealed = sealTime(); p.frenzy = 0; H.chan = 0; H.target = -1; H.raidT = H.bold ? 1 : 3; heroXp(xpReq(S.heroLv) * .15); log(`${heroName(S.heroLv)} seals ${p.name}`); pop(p.x, p.z, 3); SND.seal(); }
         } else status = `Heading for ${p.name}`;
       } else {
         H.target = -1; H.chan = 0;
@@ -1108,7 +1166,8 @@ function frame(now){
       }
     }
     const rr = Math.hypot(H.x, H.z);
-    if (rr > ARENA * .72) { const k = (rr - ARENA * .72) * .6; mx -= H.x / rr * k; mz -= H.z / rr * k; }
+    if (H.chanOn) H.chanOn = false;
+    else if (rr > ARENA * .72) { const k = (rr - ARENA * .72) * .6; mx -= H.x / rr * k; mz -= H.z / rr * k; }
     const ml = Math.hypot(mx, mz), sp = ml > 0 ? st.spd * H.slow : 0;
     H.vx += ((ml ? mx / ml : 0) * sp - H.vx) * Math.min(1, dt * 6); H.vz += ((ml ? mz / ml : 0) * sp - H.vz) * Math.min(1, dt * 6);
     H.x += H.vx * dt; H.z += H.vz * dt;
@@ -1125,7 +1184,7 @@ function frame(now){
     if (S.heroLv >= 5 && H.novaT <= 0) { H.novaT = 7; heroAttack(st.rad * 2.2, st.atk * 2); playFx(novaFx, H.x, H.z, st.rad * 2.2, .5); addShake(.7); SND.nova(); }
     if (S.heroLv >= 7 && H.shieldT <= 0 && H.hp < st.max * .6) { H.shieldT = 14; H.shield = 2.5; log(`${heroName(S.heroLv)} raises a divine shield`); SND.seal(); }
     shieldM.visible = H.shield > 0;
-    goldM.emissive.setHex(H.hit > 0 ? 0xff4020 : 0x8a5a10);
+    goldM.emissive.setHex(H.hit > 0 ? 0xff4020 : S.champ ? 0x6a1010 : 0x8a5a10);
     heroG.position.set(H.x, 0, H.z);
     if (Math.abs(H.vx) + Math.abs(H.vz) > .05) heroG.rotation.y = Math.atan2(H.vx, H.vz);
     sword.rotation.y = H.swingT > st.swing - .2 ? t * 30 : 0;
@@ -1181,12 +1240,14 @@ function drawUI(st, L, status){
   $('sDread').textContent = S.dread; $('sDreadL').textContent = `unspent Dread · ${S.dreadTotal} earned`;
   $('tabDn').textContent = S.dread ? `· ${S.dread}` : '';
   $('sBest').textContent = S.best;
+  const left = 10 - ((S.gen - 1) % 10) - 1, rl = $('hRealm'); rl.classList.toggle('ch', !!S.champ);
+  rl.innerHTML = `<b>${realmName()}</b><span>${S.champ ? 'Champion fight' : left === 0 ? 'Champion next' : `Champion in ${left} hero${left === 1 ? '' : 'es'}`}</span>`;
   $('hName').textContent = heroName(S.heroLv); $('hLv').textContent = 'Level ' + S.heroLv;
   const hp = H.alive ? Math.max(0, H.hp) : 0;
   $('hBar').style.width = (hp / st.max * 100).toFixed(1) + '%';
   $('hHp').innerHTML = H.alive ? `${fmt(hp)} / ${fmt(st.max)} <span class="xt">· XP ${fmt(H.xp)} / ${fmt(xpReq(S.heroLv))}</span>` : 'Fallen… rising again';
   $('hXp').style.width = (H.alive ? Math.min(1, H.xp / xpReq(S.heroLv)) * 100 : 0).toFixed(1) + '%';
-  const tag = $('hTag'), enc = H.alive && H.slow < .6; tag.textContent = enc ? 'Encircled: slowed' : status; tag.classList.toggle('on', H.alive && (enc || !!status));
+  const tag = $('hTag'), enc = H.alive && H.slow < .6; tag.textContent = enc ? 'Encircled: slowed' : H.alive && H.bold && lastNear > 6 ? (status ? 'Unstoppable · ' + status : 'Unstoppable') : status; tag.classList.toggle('on', H.alive && (enc || !!status));
   const tr = trait(); $('hTrait').innerHTML = tr ? `<b>${tr.n}</b><span>: ${tr.d}</span>` : '<span>No trait yet. Later heroes roll one.</span>';
   const ready = [1 - H.swingT / st.swing, 1, 1 - H.dashT / 5, 1 - H.novaT / 7, H.shield > 0 ? 1 : 1 - H.shieldT / 14];
   HSK.forEach((h, i) => {
@@ -1204,7 +1265,7 @@ function drawUI(st, L, status){
   $('tBar').style.width = (Math.max(0, throneHp) / throneMax * 100).toFixed(1) + '%';
   const nextFade = Math.min(...portals.filter(p => p.sealed > 0).map(p => p.sealed));
   $('tNote').textContent = lastStand ? `Throne ${fmt(Math.max(0, throneHp))} / ${fmt(throneMax)}. Kill him before he breaks it.`
-    : S.heroLv < 2 ? 'This first hero cannot seal portals yet.'
+    : !canSeal() ? (S.heroLv < 2 ? 'This first hero cannot seal portals yet.' : `He starts sealing portals in ${Math.ceil(GRACE - (S.runT || 0))}s.`)
     : isFinite(nextFade) ? `He must seal all to reach you. Next seal fades in ${Math.ceil(nextFade)}s.` : 'He must seal every portal to reach you.';
   SK.forEach((k, i) => {
     $('k-' + i).classList.toggle('on', k.t > 0);
@@ -1215,14 +1276,16 @@ function drawUI(st, L, status){
   $('kt-3').textContent = lastStand ? (MOB ? 'Tap fast!' : 'Mash it!') : 'Last stand';
   refreshUps();
   $('openSheet').classList.toggle('ok', anyAfford || S.dread > 0);
+  const abB = $('abdicate'); if (abB && !abArm) abB.textContent = `End this run for ${dreadFor()} Dread`;
   if ($('dev').classList.contains('on')) $('devStats').textContent = `fps ${fps.toFixed(0)} · speed ${devSpeed}×${godThrone ? ' · god throne' : ''}
 bodies ${pools.map(p => p.T.k.slice(0, 3) + ' ' + p.n).join(' · ')}
 corpses ${cCount} · wisps ${wN} · portals ${portals.length}
-hero gen ${S.gen} lv ${S.heroLv} ${H.alive ? 'hp ' + fmt(H.hp) + ' xp ' + fmt(H.xp) + '/' + fmt(xpReq(S.heroLv)) : 'dead'} · ${S.trait || 'no trait'} · slow ${H.slow.toFixed(2)}
+realm ${S.realm} (max ${S.realmMax}) · hero gen ${S.gen} lv ${S.heroLv}${S.champ ? ' CHAMPION' : ''} ${H.bold ? 'BOLD' : 'wary'} ${H.alive ? 'hp ' + fmt(H.hp) + ' xp ' + fmt(H.xp) + '/' + fmt(xpReq(S.heroLv)) : 'dead'} · ${S.trait || 'no trait'} · slow ${H.slow.toFixed(2)}
 mods ${Object.entries(TM).map(([k, v]) => k + ' +' + Math.round(v * 100) + '%').join(' · ') || 'none'}`;
 }
-recomputeMods(); applyStartTalents();
-log(`${heroName(S.heroLv)} enters your realm. Level ${S.heroLv}.`);
+recomputeMods(); applyStartTalents(); applyRealm();
+if (S.champ) { heroG.scale.setScalar(1.6); goldM.color.setHex(0xff6a4a); }
+log(`${heroName(S.heroLv)} enters ${realmName()}. Level ${S.heroLv}.`);
 requestAnimationFrame(frame);
 }
 </script>
