@@ -11,6 +11,7 @@ A 3D top-down "anti-survivors" incremental game. You're the villain on a warded 
 - Skills: Frenzied gate, Bloodrage, Soul feast, plus Summon during a last stand
 - Heroes return stronger with skills (Dash, Holy nova, Divine shield) and a random trait each life
 - Dread prestige with Swarm, Plague and Bone talent paths
+- An arena island ringed by glowing dark blue ichor and jutting rock spires
 - Screen shake, slow-motion kills, corpse piles, soul wisps and synthesised sound
 - Works on mobile: tap to place, pinch to zoom, slide-up upgrade sheet
 

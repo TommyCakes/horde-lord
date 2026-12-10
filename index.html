@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Horde Lord</title>
-<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. A reverse Vampire Survivors, horde idle roguelite.">
+<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. A reverse Vampire Survivors, horde idle roguelite.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -357,25 +357,94 @@ const renderer = new THREE.WebGLRenderer({antialias:!MOB, alpha:true, powerPrefe
 renderer.setPixelRatio(Math.min(MOB ? 1.5 : 2, window.devicePixelRatio || 1));
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x0f0b16, 34, 80);
+scene.fog = new THREE.Fog(0x0b0a18, 40, 90);
 const cam = new THREE.PerspectiveCamera(48, 1, .1, 200);
-scene.add(new THREE.HemisphereLight(0x7a6aa8, 0x1a1020, .75));
+scene.add(new THREE.HemisphereLight(0x7a6aa8, 0x1c3470, .8));
 const moon = new THREE.DirectionalLight(0xbfc8ff, .7); moon.position.set(-12, 30, 8); scene.add(moon);
 
-const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 8, 72), new THREE.MeshLambertMaterial({color:0x241b2e}));
-ground.rotation.x = -Math.PI/2; scene.add(ground);
+/* arena island with a ragged shore, sitting in a sea of glowing ichor */
+const SH = ARENA + 1.6;
+const shore = a => SH + 1.1 * Math.sin(a * 3 + .7) + .7 * Math.sin(a * 7 + 2.1) + .45 * Math.sin(a * 13 + 4) + .25 * Math.sin(a * 23);
+const ichorU = {uT:{value:0}};
+const ichor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140, 1, 1), new THREE.ShaderMaterial({uniforms:ichorU,
+  vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:`uniform float uT;varying vec3 vW;
+  float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
+  float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p*=2.03;a*=.5;}return v;}
+  void main(){vec2 p=vW.xz;float r=length(p),a=atan(p.y,p.x);
+   float s=${SH.toFixed(2)}+1.1*sin(a*3.+.7)+.7*sin(a*7.+2.1)+.45*sin(a*13.+4.)+.25*sin(a*23.);
+   float d=max(r-s-.95,0.);
+   float w=fb(p*.09-uT*.012);
+   float m=fb(p*.17+vec2(uT*.03,-uT*.022)+w*1.6);
+   vec3 deep=vec3(.015,.02,.09),mid=vec3(.04,.13,.42),hi=vec3(.3,.8,1.);
+   vec3 c=mix(deep,mid,smoothstep(.32,.78,m));
+   float v=fb(p*.33+vec2(-uT*.05,uT*.04)+w);
+   c+=hi*smoothstep(.6,.72,v)*.45;
+   c=mix(c,hi*1.15,exp(-d*1.25)*.9);
+   c+=vec3(.6,.9,1.)*exp(-d*5.)*.5;
+   c=mix(c,vec3(.05,.04,.1),smoothstep(28.,60.,r));
+   gl_FragColor=vec4(c,1.);}`}));
+ichor.rotation.x = -Math.PI / 2; ichor.position.y = -.5; scene.add(ichor);
+
+const SEG = 160, gPos = [0, 0, 0], gIdx = [], skPos = [], skIdx = [], skCol = [];
+for (let i = 0; i <= SEG; i++) {
+  const a = i / SEG * Math.PI * 2, r = shore(a) + .15, c = Math.cos(a), s = Math.sin(a);
+  if (i < SEG) gPos.push(c * r, 0, s * r);
+  skPos.push(c * r, 0, s * r, c * (r + .9), -.55, s * (r + .9));
+  skCol.push(.16, .12, .2, .25, .45, .85);
+}
+for (let i = 1; i <= SEG; i++) gIdx.push(0, i % SEG + 1, i);
+for (let i = 0; i < SEG; i++) { const k = i * 2; skIdx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+const gGeo = new THREE.BufferGeometry(); gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3)); gGeo.setIndex(gIdx); gGeo.computeVertexNormals();
+const ground = new THREE.Mesh(gGeo, new THREE.MeshLambertMaterial({color:0x241b2e})); scene.add(ground);
+const skGeo = new THREE.BufferGeometry(); skGeo.setAttribute('position', new THREE.Float32BufferAttribute(skPos, 3)); skGeo.setAttribute('color', new THREE.Float32BufferAttribute(skCol, 3)); skGeo.setIndex(skIdx); skGeo.computeVertexNormals();
+scene.add(new THREE.Mesh(skGeo, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide})));
 for (const [r, w, o] of [[ARENA, .25, .5], [ARENA*.62, .12, .25], [ARENA*.3, .08, .18]]) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(r - w, r, 96), new THREE.MeshBasicMaterial({color:0x8a5cff, transparent:true, opacity:o}));
   ring.rotation.x = -Math.PI/2; ring.position.y = .01; scene.add(ring);
 }
-const rockG = new THREE.DodecahedronGeometry(1, 0), treeG = new THREE.ConeGeometry(.35, 3, 4);
-const rockM = new THREE.MeshLambertMaterial({color:0x3a3046}), treeM = new THREE.MeshLambertMaterial({color:0x2c2236});
-for (let i = 0; i < 46; i++) {
-  const a = i / 46 * Math.PI * 2 + Math.random() * .1, r = ARENA + 2 + Math.random() * 5;
-  const tree = i % 3 === 0, m = new THREE.Mesh(tree ? treeG : rockG, tree ? treeM : rockM);
-  const s = tree ? .8 + Math.random() * .7 : .6 + Math.random() * 1.4;
-  m.scale.set(s, s * (tree ? 1 : .7), s); m.position.set(Math.cos(a) * r, tree ? 1.4 * s : .3 * s, Math.sin(a) * r);
-  m.rotation.set(Math.random() * .3, Math.random() * 6, Math.random() * .3); scene.add(m);
+
+/* rocks: spires jutting from the ichor, flat outcrops, boulders on the shore; lit blue from below */
+const rockM = new THREE.MeshLambertMaterial({color:0x3a3046});
+const glowRockM = new THREE.MeshLambertMaterial({vertexColors:true});
+function spireGeo(h, rb, rt, sides, gh = 2.2){
+  const g = new THREE.CylinderGeometry(rt, rb, h, sides, 4); const p = g.attributes.position, col = [];
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i); if (Math.abs(y) < h / 2 - .01) { p.setX(i, p.getX(i) * (.85 + Math.random() * .3)); p.setZ(i, p.getZ(i) * (.85 + Math.random() * .3)); }
+    const k = Math.max(0, 1 - (y + h / 2) / gh) * (gh < 1 ? .55 : 1);   // glow fades up the first ~2 units
+    col.push(.22 + k * .2, .17 + k * .5, .27 + k * .75);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.translate(0, h / 2, 0); g.computeVertexNormals(); return g;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+for (let i = 0; i < 22; i++) {
+  const a = i / 22 * Math.PI * 2 + rnd(-.15, .15), r = shore(a) + rnd(2.2, 9), h = rnd(2.5, 8.5);
+  const m = new THREE.Mesh(spireGeo(h, rnd(.8, 1.8), rnd(.08, .45), 5 + (i % 2)), glowRockM);
+  m.position.set(Math.cos(a) * r, -.6, Math.sin(a) * r); m.rotation.set(rnd(-.18, .18), rnd(0, 6), rnd(-.18, .18)); scene.add(m);
+}
+for (let i = 0; i < 10; i++) {
+  const a = rnd(0, Math.PI * 2), r = shore(a) + rnd(3, 16), s = rnd(1.4, 3.2);
+  const m = new THREE.Mesh(spireGeo(rnd(.6, 1.2), s, s * .8, 7, .7), glowRockM);
+  m.position.set(Math.cos(a) * r, -.5, Math.sin(a) * r); m.rotation.y = rnd(0, 6); scene.add(m);
+}
+const boulderG = new THREE.DodecahedronGeometry(1, 0);
+for (let i = 0; i < 26; i++) {
+  const a = rnd(0, Math.PI * 2), r = shore(a) - rnd(.2, 1.2), s = rnd(.5, 1.3), m = new THREE.Mesh(boulderG, rockM);
+  m.scale.set(s, s * .7, s); m.position.set(Math.cos(a) * r, .2 * s, Math.sin(a) * r); m.rotation.set(rnd(0, .4), rnd(0, 6), rnd(0, .4)); scene.add(m);
+}
+/* bubbles rising and popping in the ichor */
+const bubbles = Array.from({length: MOB ? 10 : 18}, () => {
+  const m = new THREE.Mesh(new THREE.RingGeometry(.7, 1, 20), new THREE.MeshBasicMaterial({color:0x9fe6ff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false}));
+  m.rotation.x = -Math.PI / 2; scene.add(m); return {m, t:Math.random() * 2, life:1};
+});
+function tickIchor(dt){
+  ichorU.uT.value += dt;
+  for (const b of bubbles) {
+    b.t += dt;
+    if (b.t >= b.life) { b.t = 0; b.life = rnd(.8, 1.8); const a = rnd(0, Math.PI * 2), r = shore(a) + rnd(.8, 14); b.m.position.set(Math.cos(a) * r, -.45, Math.sin(a) * r); b.s = rnd(.15, .5); }
+    const f = b.t / b.life, s = (b.s || .3) * (.3 + f * 1.4); b.m.scale.set(s, s, s); b.m.material.opacity = Math.sin(f * Math.PI) * .7;
+  }
 }
 
 /* throne and wards */
@@ -683,7 +752,7 @@ $('reset').addEventListener('click', () => {
 });
 
 let baseZoom = 1;
-function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); baseZoom = cam.aspect < .8 ? 1.55 : cam.aspect < 1.1 ? 1.2 : 1; }
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); baseZoom = cam.aspect < .8 ? 1.55 : cam.aspect < 1.1 ? 1.25 : 1.12; }
 const ro = new ResizeObserver(resize); ro.observe(stage); resize();
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
@@ -836,6 +905,7 @@ function frame(now){
     wispMesh.count = wN; wispMesh.instanceMatrix.needsUpdate = true; }
   crystalPulse = Math.max(0, crystalPulse - real * 1.5);
   portals.forEach((p, i) => { p.torus.rotation.z = t * (p.sealed > 0 ? 0 : p.frenzy > 0 ? 6 : i % 2 ? .8 : -.8); });
+  tickIchor(real * (slowT > 0 ? .3 : 1));
   crystal.rotation.y = t; crystal.position.y = 3.8 + Math.sin(t * 2) * .2; crystal.scale.setScalar(1 + crystalPulse * .5);
   crystal.material.color.setHex(lastStand ? (Math.sin(t * 10) > 0 ? 0xff3b3b : 0xb48cff) : 0xb48cff);
   tLight.intensity = 1.2 + crystalPulse * 1.5;
