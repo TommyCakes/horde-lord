@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Horde Lord</title>
+<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. A reverse Vampire Survivors, horde idle roguelite.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a villain's war table: grim, playful, numbers going up, then a desperate last stand.
+   IDEA: the necromancer's ledger beside the battlefield it pays for.
+   PICTURE: the live arena: a warded throne in the middle, a sea of minions and corpses around one golden hero.
+   COLOUR and TYPE: night violet ground, bone text, hellfire orange accent, ward cyan; Grenze Gotisch titles, Grenze body.
+   LAYOUT: arena fills the screen, hero and throne cards top, skills bottom; ledger right on desktop, slide-up sheet on phones. */
+:root{color-scheme:dark;--bg:#0f0b16;--panel:#18121f;--ink:#ece3d0;--muted:#a99bb8;--fire:#ff6a2b;--gold:#ffcf5a;--ward:#8fd8ff;--line:rgba(236,227,208,.12);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Grenze,Georgia,serif;overflow:hidden}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:100dvh}
+.stage{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 45%,#22182f,#0b0810 70%);touch-action:none;user-select:none;-webkit-user-select:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage.aim canvas{cursor:crosshair}
+.hud{position:absolute;left:12px;right:12px;top:calc(10px + var(--st));display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.card{background:rgba(15,11,22,.8);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.hero{flex:1 1 300px;max-width:480px}
+.nm{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.nm span:last-child{color:var(--muted);white-space:nowrap}
+.bar{height:10px;border-radius:5px;background:#2a2033;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffcf5a,#ff8f3a);transition:width .12s}
+.hp{font-size:13px;color:var(--muted);margin-top:3px;display:flex;justify-content:space-between;gap:8px}
+.tag{color:var(--fire);font-weight:600;opacity:0;transition:opacity .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag.on{opacity:1}
+.trait{font-size:14px;margin-top:4px;color:#ff9a8a}
+.trait b{color:#ffb4a6}
+.hsk{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.hsk span{position:relative;overflow:hidden;font-size:13px;border:1px solid rgba(255,207,90,.35);border-radius:6px;padding:0 7px;color:var(--gold);white-space:nowrap}
+.hsk span i{position:absolute;left:0;bottom:0;height:2px;background:var(--gold);width:0}
+.hsk span.lock{color:var(--muted);border-color:var(--line);opacity:.6}
+.hsk span.hot{background:rgba(255,207,90,.22)}
+.throne{flex:0 1 250px}
+.throne .nm span:first-child{color:var(--ward)}
+.pips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.pips i{width:15px;height:15px;border-radius:50%;border:2px solid var(--ward);background:rgba(143,216,255,.35)}
+.pips i.seal{border-color:var(--gold);background:none}
+.throne .bar i{background:linear-gradient(90deg,#ff6a2b,#ff3b6a)}
+.throne.ls{border-color:var(--fire);box-shadow:0 0 24px rgba(255,106,43,.4)}
+.throne.ls .nm span:first-child{color:var(--fire)}
+.mode{position:absolute;left:50%;bottom:calc(96px + var(--sb));transform:translateX(-50%);background:rgba(15,11,22,.88);border:1px solid var(--fire);border-radius:10px;padding:8px 14px;font-size:15px;pointer-events:none;display:none;text-align:center;width:max-content;max-width:90%}
+.mode.on{display:block}
+.log{position:absolute;left:12px;bottom:calc(92px + var(--sb));max-width:min(420px,62%);font-size:14px;pointer-events:none}
+.log div{background:rgba(15,11,22,.72);border-radius:6px;padding:3px 9px;margin-top:4px;animation:in .3s}
+.log div:not(:first-child){opacity:.65}
+@keyframes in{from{transform:translateY(6px);opacity:0}}
+.skills{position:absolute;left:50%;bottom:calc(12px + var(--sb));transform:translateX(-50%);display:flex;gap:8px}
+.sk{position:relative;overflow:hidden;width:128px;min-height:66px;background:rgba(24,18,31,.92);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;text-align:left;padding:7px 10px;cursor:pointer}
+.sk:focus-visible{outline:2px solid var(--fire);outline-offset:2px}
+.sk b{display:block;font-size:15px;line-height:1.15;position:relative}
+.sk small{display:block;color:var(--muted);font-size:13px;position:relative;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sk kbd{position:absolute;right:7px;top:5px;font:600 13px Grenze,serif;color:var(--muted)}
+.sk .cd{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.55)}
+.sk.on{border-color:var(--fire);box-shadow:0 0 18px rgba(255,106,43,.45)}
+.sk.on small{color:var(--fire)}
+.sk.aim{border-color:var(--gold)}
+.sk.big{border-color:var(--fire);background:#3a1410;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 22px rgba(255,106,43,.7)}}
+.sk:disabled{opacity:.45;cursor:default}
+.tools{position:absolute;right:12px;bottom:calc(92px + var(--sb));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.pill{background:rgba(24,18,31,.92);border:1px solid var(--line);border-radius:22px;color:var(--ink);font:inherit;font-size:15px;padding:8px 14px;min-height:44px;cursor:pointer;white-space:nowrap}
+.pill:focus-visible{outline:2px solid var(--fire)}
+.pill b{color:var(--fire);font-variant-numeric:tabular-nums}
+.pill.ok{border-color:var(--fire);box-shadow:0 0 14px rgba(255,106,43,.35)}
+#openSheet{display:none}
+.over{position:absolute;inset:0;display:none;place-items:center;background:rgba(8,5,12,.8);padding:20px;z-index:5}
+.over.on{display:grid}
+.over div{max-width:440px;text-align:center;background:var(--panel);border:1px solid var(--fire);border-radius:14px;padding:22px 24px}
+.over h2{font:600 40px/1.05 "Grenze Gotisch",Georgia,serif;margin:0 0 8px;color:var(--fire);text-wrap:balance}
+.over p{margin:6px 0;color:var(--muted)}
+.over p b{color:var(--ink)}
+.over button{margin:14px 6px 0;background:var(--fire);color:#1a0d08;border:0;border-radius:10px;font:600 18px Grenze,serif;padding:10px 20px;min-height:44px;cursor:pointer}
+.over button.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+.over button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media(max-width:760px){
+ .hud{left:8px;right:8px;gap:6px}
+ .card{padding:6px 10px}
+ .hero,.throne{flex:1 1 100%;max-width:none}
+ .trait span{display:none}
+ .hsk span.lock{display:none}
+ .throne .nm{font-size:15px}.throne .pips{margin-top:0}
+ .throne:not(.ls) .hp{display:none}
+ .throne .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+ .sk{width:auto;flex:1;padding:6px 8px;min-height:62px}.sk b{font-size:14px}.sk kbd{display:none}
+ .skills{left:8px;right:8px;transform:none;gap:6px}
+ .log{bottom:calc(84px + var(--sb));max-width:58%}.log div:nth-child(n+3){display:none}
+ .tools{bottom:calc(84px + var(--sb));right:8px}
+ #openSheet{display:block}
+ .mode{bottom:calc(150px + var(--sb))}
+}
+</style>
+<div class="wrap">
+<main class="stage" id="stage">
+  <div class="hud">
+    <div class="card hero">
+      <div class="nm"><span id="hName">Sir Aldric the Bright</span><span id="hLv">Level 1</span></div>
+      <div class="bar"><i id="hBar"></i></div>
+      <div class="hp"><span id="hHp">80 / 80</span><span class="tag" id="hTag"></span></div>
+      <div class="trait" id="hTrait"></div>
+      <div class="hsk" id="hsk"></div>
+    </div>
+    <div class="card throne" id="throne">
+      <div class="row"><div class="nm"><span id="tTitle">Your wards hold</span><span id="tSub"></span></div><div class="pips" id="pips"></div></div>
+      <div class="bar" id="tBarW" hidden><i id="tBar"></i></div>
+      <div class="hp"><span id="tNote">He must seal every portal to reach you.</span></div>
+    </div>
+  </div>
+  <div class="log" id="log"></div>
+  <div class="mode" id="mode"></div>
+  <div class="tools">
+    <button class="pill" id="snd" aria-pressed="false">Sound off</button>
+    <button class="pill" id="openSheet"><b id="mSouls">0</b> souls · Upgrades</button>
+  </div>
+  <div class="skills" id="skills"></div>
+  <div class="over" id="over"><div>
+    <h2 id="oTitle">Your throne is broken</h2>
+    <p id="oText"></p>
+    <p id="oDread"></p>
+    <button id="oTal" class="alt">Spend Dread</button><button id="oBtn">Rise again</button>
+  </div></div>
+</main>
+<style>
+.side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.side h1{font:600 36px/1.05 "Grenze Gotisch",Georgia,serif;margin:0;color:var(--ink)}
+.side header{padding:14px 18px 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.side header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+#closeSheet{display:none}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.stats div{background:var(--panel);padding:7px 14px}
+.stats b{display:block;font-size:21px;line-height:1.1;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats small{color:var(--muted);font-size:13px}
+.stats .souls b{color:var(--fire)}
+.stats .dread b{color:#c9a2ff}
+.tabs{display:flex;gap:6px;padding:10px 12px 0}
+.tabs button{flex:1;background:none;border:1px solid var(--line);border-radius:9px;color:var(--muted);font:600 16px Grenze,serif;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--fire);background:#241a2c}
+.tabs button:focus-visible{outline:2px solid var(--fire)}
+.tabs em{font-style:normal;color:#c9a2ff}
+.cap{font-size:13px;color:var(--fire);padding:6px 16px 0;min-height:1em}
+.pane{overflow-y:auto;padding:0 12px 12px;flex:1;overscroll-behavior:contain}
+.pane h2{font:600 15px Grenze,serif;color:var(--muted);margin:14px 2px 0}
+.pane h2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.pane .note{color:var(--muted);font-size:14px;margin:10px 2px 0}
+.up{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;background:#211829;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-top:8px;font:inherit;cursor:pointer;min-height:54px}
+.up:hover:not(:disabled){border-color:var(--fire)}
+.up:focus-visible{outline:2px solid var(--fire);outline-offset:2px}
+.up:disabled{cursor:default;opacity:.5}
+.up.ok{border-color:rgba(255,106,43,.55)}
+.up.own{opacity:1;border-color:rgba(201,162,255,.5);background:#22193a}
+.up .n{font-weight:600}
+.up .n i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:1px}
+.up .c{color:var(--fire);font-weight:600;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.up.own .c{color:#c9a2ff}
+.up .d{grid-column:1/-1;color:var(--muted);font-size:14px}
+.up .lv{color:var(--muted);font-weight:400;font-size:13px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px calc(12px + var(--sb));border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.foot button,#closeSheet{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;min-height:44px}
+.foot button:focus-visible,#closeSheet:focus-visible{outline:2px solid var(--fire)}
+@media(max-width:760px){
+ .wrap{grid-template-columns:1fr}
+ .side{position:fixed;left:0;right:0;bottom:0;height:min(72dvh,640px);border:0;border-top:1px solid var(--fire);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .25s ease;z-index:10;box-shadow:0 -10px 40px rgba(0,0,0,.6)}
+ .side.open{transform:none}
+ .side h1{font-size:24px}.side header{padding:8px 14px 6px;align-items:center}.side header p{display:none}
+ #closeSheet{display:block}
+ .stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stats div{padding:6px 8px}.stats b{font-size:17px}.stats small{display:block;line-height:1.2}
+}
+</style>
+<aside class="side" id="side" aria-label="Upgrades and talents">
+  <header><div><h1>Horde Lord</h1><p>Keep one portal open and your wards hold. Keys 1–3 cast skills, Space summons in a last stand, scroll to zoom.</p></div><button id="closeSheet">Close</button></header>
+  <div class="stats">
+    <div class="souls"><b id="sSouls">0</b><small>souls</small></div>
+    <div><b id="sSps">0</b><small>souls / sec</small></div>
+    <div><b id="sMin">0</b><small>minions alive</small></div>
+    <div><b id="sDps">0</b><small>horde dmg / sec</small></div>
+    <div><b id="sSlain">0</b><small>heroes slain this run</small></div>
+    <div><b id="sLeg">×1</b><small>minions per body</small></div>
+    <div class="dread"><b id="sDread">0</b><small id="sDreadL">unspent Dread</small></div>
+    <div><b id="sBest">1</b><small>best hero level</small></div>
+  </div>
+  <div class="tabs" role="tablist"><button role="tab" id="tabH" aria-selected="true">Horde</button><button role="tab" id="tabD" aria-selected="false">Dark Lord <em id="tabDn"></em></button></div>
+  <div class="cap" id="cap"></div>
+  <div class="pane" id="ups"></div>
+  <div class="pane" id="tal" hidden></div>
+  <div class="foot"><span>Greybox prototype · saves in this browser</span><button id="reset">Reset all</button></div>
+</aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const MOB = matchMedia('(max-width:760px)').matches || matchMedia('(pointer:coarse)').matches;
+const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ARENA = 20, CAP = MOB ? 2500 : 4000, KEY = 'hordelord-v1', MAXPLACED = 8, WARD = 4.2, CHANNEL = 2;
+
+/* ---------- state ---------- */
+const freshUp = () => ({rate:0,claws:0,hide:0,harvest:0,haste:0,legion:0,imps:0,archers:0,wraiths:0,bloaters:0,brutes:0});
+const fresh = () => ({souls:0, heroLv:1, slain:0, placed:[], trait:null, dread:0, dreadTotal:0, tal:[], runs:0, best:1, up:freshUp()});
+let S = fresh();
+try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); S = {...fresh(), ...d, placed:Array.isArray(d.placed) ? d.placed : [], tal:Array.isArray(d.tal) ? d.tal : [], up:{...freshUp(), ...(d.up||{})}}; if (d.dreadTotal === undefined) S.dreadTotal = S.dread || 0; } } catch(e) {}
+S.best = Math.max(S.best || 1, S.heroLv);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const tal = id => S.tal.includes(id);
+
+/* ---------- content ---------- */
+const TYPES = [
+  {k:'ghoul',   n:'Ghoul',       spd:2.2, hp:3,   dmg:1,  soul:1,   sc:1,   ring:0,  y:.4,  w:10, col:0x9d72ff},
+  {k:'imp',     n:'Imp',         spd:4.0, hp:1.2, dmg:.6, soul:.6,  sc:.8,  ring:0,  y:.35, w:7,  col:0xff4a3d, pact:'imps'},
+  {k:'archer',  n:'Bone archer', spd:2.0, hp:1.5, dmg:.9, soul:1.2, sc:1,   ring:5,  y:.45, w:4,  col:0xe8dcc4, pact:'archers', range:7.6},
+  {k:'wraith',  n:'Wraith',      spd:5.6, hp:.8,  dmg:.7, soul:.8,  sc:.9,  ring:0,  y:1.6, w:5,  col:0x6fe3ff, pact:'wraiths'},
+  {k:'bloater', n:'Bloater',     spd:1.1, hp:6,   dmg:0,  soul:4,   sc:1.3, ring:0,  y:.55, w:2,  col:0xc6d14a, pact:'bloaters', burst:30},
+  {k:'brute',   n:'Brute',       spd:1.3, hp:20,  dmg:5,  soul:6,   sc:1.7, ring:.5, y:.6,  w:2,  col:0x3fa86a, pact:'brutes'},
+];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const UP = [
+  {id:'rate',    g0:'Upgrades', n:'Summoning chant', d:'+25% spawn rate at every portal', b:10, g:1.45},
+  {id:'claws',   n:'Sharper claws',   d:'+30% minion damage', b:15, g:1.5},
+  {id:'hide',    n:'Thicker hide',    d:'+35% minion health: survive one more swing', b:15, g:1.5},
+  {id:'harvest', n:'Soul harvest',    d:'+30% souls from every corpse', b:25, g:1.55},
+  {id:'haste',   n:'Hellhaste',       d:'+10% minion speed: catch a fleeing hero', b:40, g:1.8, max:12},
+  {id:'legion',  n:'Legion',          d:'Each body becomes a squad: ×3 minions per body', b:800, g:9},
+  {id:'imps',    g0:'Pacts', n:'Pact of imps', t:1, d:'Fast, fragile red swarmers', b:250, g:1, max:1},
+  {id:'archers', n:'Pact of bone',    t:2, d:'Archers that stand off and shoot from range', b:900, g:1, max:1},
+  {id:'wraiths', n:'Pact of the veil', t:3, d:'Flying wraiths, the fastest thing in the arena', b:2500, g:1, max:1},
+  {id:'bloaters',n:'Pact of rot',     t:4, d:'Slow bloaters that burst on the hero for huge damage', b:6000, g:1, max:1},
+  {id:'brutes',  n:'Pact of brutes',  t:5, d:'Slow green hulks with huge health and fists', b:15000, g:1, max:1},
+];
+const PATHS = [
+  {n:'Swarm', d:'Numbers beyond counting', col:'#9d72ff', nodes:[
+    {id:'swarm1', n:'Teeming', d:'Portals spawn 50% more; ghouls and imps move 20% faster', c:1},
+    {id:'swarm2', n:'Hive start', d:'Every run starts with Pact of imps and Summoning chant lv 5', c:2},
+    {id:'swarm3', n:'Overrun', d:'Encirclement slows him twice as hard and breaks his sealing', c:3},
+    {id:'swarm4', n:'Endless tide', d:'Each minion he kills has a 15% chance to rise again as a ghoul', c:5}]},
+  {n:'Plague', d:'Rot him from the inside', col:'#c6d14a', nodes:[
+    {id:'plague1', n:'Pact of rot', d:'Every run starts with bloaters unlocked', c:1},
+    {id:'plague2', n:'Festering', d:'While 25+ minions touch him he loses 1.5% health a second', c:2},
+    {id:'plague3', n:'Volatile', d:'Bloaters spawn twice as often and burst for double', c:3},
+    {id:'plague4', n:'Blight', d:'The hero can no longer regenerate health', c:5}]},
+  {n:'Bone', d:'Walls, arrows and giants', col:'#e8dcc4', nodes:[
+    {id:'bone1', n:'Pact of bone', d:'Every run starts with bone archers unlocked', c:1},
+    {id:'bone2', n:'Ossuary wards', d:'Double throne health in a last stand; his seals fade 30% sooner', c:2},
+    {id:'bone3', n:'Marrow pikes', d:'Archers deal triple damage and shoot 2 further', c:3},
+    {id:'bone4', n:'Bone colossus', d:'Every 40s a colossus rises: 40× health, 10× damage', c:5}]},
+];
+const TRAITS = [
+  {id:'fleet',     n:'Fleet-footed', d:'25% faster and hard to pin down'},
+  {id:'hawk',      n:'Hawkeye',      d:'every cleave also strikes bone archers up to 9 away'},
+  {id:'fireproof', n:'Fireproof',    d:'bloater bursts barely singe him'},
+  {id:'aura',      n:'Holy aura',    d:'imps and wraiths near him burn away'},
+  {id:'jugg',      n:'Juggernaut',   d:'60% more health, 15% slower'},
+  {id:'warden',    n:'Warden',       d:'seals portals twice as fast'},
+  {id:'vamp',      n:'Vampiric',     d:'heals a little for every minion he kills'},
+  {id:'slayer',    n:'Giant-slayer', d:'brutes and bloaters take ×4 damage from him'},
+];
+const trait = () => TRAITS.find(x => x.id === S.trait);
+const has = id => S.trait === id;
+const cost = u => Math.ceil(u.b * Math.pow(u.g, S.up[u.id]));
+const maxed = u => u.max !== undefined && S.up[u.id] >= u.max;
+const placeCost = () => Math.ceil(150 * Math.pow(3, S.placed.length));
+const sealTime = () => 35 * (tal('bone2') ? .7 : 1);
+
+const dreadM = () => 1 + .1 * S.dreadTotal;
+const legion = () => Math.pow(3, S.up.legion);
+const dmgM = () => Math.pow(1.3, S.up.claws) * dreadM();
+const hpM = () => Math.pow(1.35, S.up.hide);
+const spdM = () => 1 + .1 * S.up.haste;
+const soulM = () => Math.pow(1.3, S.up.harvest);
+const rate = () => 1.5 * Math.pow(1.25, S.up.rate) * (tal('swarm1') ? 1.5 : 1);
+const hero = L => ({
+  max: 80 * Math.pow(2.1, L-1) * (has('jugg') ? 1.6 : 1), atk: 4 * Math.pow(1.75, L-1),
+  swing: Math.max(.45, 1.1 - .03*L), rad: Math.min(7, 2.6 + .18*L),
+  spd: Math.min(5.8, 3.2 + .12*L) * (has('fleet') ? 1.25 : has('jugg') ? .85 : 1), bounty: 60 * Math.pow(2.05, L-1)
+});
+function applyStartTalents(){
+  if (tal('swarm2')) { S.up.imps = 1; S.up.rate = Math.max(S.up.rate, 5); }
+  if (tal('plague1')) S.up.bloaters = 1;
+  if (tal('bone1')) S.up.archers = 1;
+}
+
+const SK = [
+  {id:'frenzy', n:'Frenzied gate', k:'1', d:'Pick a portal: ×5 spawn rate, breaks a seal', dur:12, cd:30, t:0, c:0},
+  {id:'rage',   n:'Bloodrage',     k:'2', d:'Glass cannons: ×2.5 speed, ×4 damage, ⅓ health', dur:15, cd:45, t:0, c:0},
+  {id:'feast',  n:'Soul feast',    k:'3', d:'×3 souls from everything', dur:20, cd:60, t:0, c:0},
+];
+const HSK = [{n:'Cleave', lv:1}, {n:'Seal portals', lv:2}, {n:'Dash', lv:3}, {n:'Holy nova', lv:5}, {n:'Divine shield', lv:7}];
+
+/* ---------- formatting ---------- */
+const SUF = ['','K','M','B','T','Qa','Qi','Sx','Sp','Oc'];
+function fmt(n){
+  if (!isFinite(n)) return '∞';
+  if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toString();
+  let i = 0; while (n >= 1000 && i < SUF.length-1) { n /= 1000; i++; }
+  return (n < 100 ? n.toFixed(n < 10 ? 2 : 1) : Math.floor(n)) + SUF[i];
+}
+function roman(n){ const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; let s=''; for (const [v,r] of m) while(n>=v){s+=r;n-=v;} return s; }
+const heroName = L => L === 1 ? 'Sir Aldric the Bright' : `Sir Aldric ${roman(L)}`;
+const cap1 = s => s[0].toUpperCase() + s.slice(1);
+function log(t){ const el = document.createElement('div'); el.textContent = t; const L = $('log'); L.prepend(el); while (L.children.length > 5) L.lastChild.remove(); }
+
+/* ---------- sound (synthesised, starts on first tap of the sound button) ---------- */
+let AC = null, master = null, rumG = null, rumF = null, soundOn = false; const lastS = {};
+function initAudio(){
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = .7; master.connect(AC.destination);
+  const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0); let b = 0;
+  for (let i = 0; i < d.length; i++) { b = (b + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.5; }
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  rumF = AC.createBiquadFilter(); rumF.type = 'lowpass'; rumF.frequency.value = 150;
+  rumG = AC.createGain(); rumG.gain.value = 0; src.connect(rumF); rumF.connect(rumG); rumG.connect(master); src.start();
+}
+function sfx(name, gap, fn){ if (!soundOn || !AC) return; const n = AC.currentTime; if (lastS[name] && n - lastS[name] < gap) return; lastS[name] = n; fn(n); }
+function tone(n, f, dur, type, vol, slide){
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, n);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), n + dur);
+  g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + dur); o.connect(g); g.connect(master); o.start(n); o.stop(n + dur + .05);
+}
+function noise(n, dur, freq, vol){
+  const len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2; g.gain.value = vol;
+  s.connect(f); f.connect(g); g.connect(master); s.start(n);
+}
+const SND = {
+  swing: () => sfx('swing', .3, n => noise(n, .14, 1600, .18)),
+  nova:  () => sfx('nova', .5, n => { tone(n, 110, .8, 'sine', .5, .35); noise(n, .5, 400, .35); }),
+  pop:   () => sfx('pop', .07, n => tone(n, 220, .16, 'triangle', .18, .3)),
+  seal:  () => sfx('seal', .3, n => { tone(n, 880, .6, 'sine', .15); tone(n, 1320, .5, 'sine', .08); }),
+  death: () => sfx('death', 1, n => { [110, 165, 220, 330].forEach((f, i) => tone(n + i * .04, f, 2.6, 'sine', .22)); noise(n, 1, 200, .5); }),
+  horn:  () => sfx('horn', 1, n => { tone(n, 70, 1.6, 'sawtooth', .18, .9); tone(n, 105, 1.6, 'sawtooth', .1, .9); }),
+  summon:() => sfx('summon', .12, n => tone(n, 160, .22, 'square', .07, .5)),
+  cast:  () => sfx('cast', .2, n => { tone(n, 300, .5, 'sawtooth', .1, 2.2); noise(n, .3, 900, .15); }),
+  buy:   () => sfx('buy', .08, n => tone(n, 520, .12, 'triangle', .1, 1.5)),
+};
+$('snd').addEventListener('click', () => {
+  if (!AC) initAudio(); if (AC.state === 'suspended') AC.resume();
+  soundOn = !soundOn; $('snd').textContent = soundOn ? 'Sound on' : 'Sound off'; $('snd').setAttribute('aria-pressed', soundOn);
+  if (!soundOn && rumG) rumG.gain.setTargetAtTime(0, AC.currentTime, .1);
+});
+
+/* ---------- scene ---------- */
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({antialias:!MOB, alpha:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(MOB ? 1.5 : 2, window.devicePixelRatio || 1));
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x0f0b16, 34, 80);
+const cam = new THREE.PerspectiveCamera(48, 1, .1, 200);
+scene.add(new THREE.HemisphereLight(0x7a6aa8, 0x1a1020, .75));
+const moon = new THREE.DirectionalLight(0xbfc8ff, .7); moon.position.set(-12, 30, 8); scene.add(moon);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 8, 72), new THREE.MeshLambertMaterial({color:0x241b2e}));
+ground.rotation.x = -Math.PI/2; scene.add(ground);
+for (const [r, w, o] of [[ARENA, .25, .5], [ARENA*.62, .12, .25], [ARENA*.3, .08, .18]]) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r - w, r, 96), new THREE.MeshBasicMaterial({color:0x8a5cff, transparent:true, opacity:o}));
+  ring.rotation.x = -Math.PI/2; ring.position.y = .01; scene.add(ring);
+}
+const rockG = new THREE.DodecahedronGeometry(1, 0), treeG = new THREE.ConeGeometry(.35, 3, 4);
+const rockM = new THREE.MeshLambertMaterial({color:0x3a3046}), treeM = new THREE.MeshLambertMaterial({color:0x2c2236});
+for (let i = 0; i < 46; i++) {
+  const a = i / 46 * Math.PI * 2 + Math.random() * .1, r = ARENA + 2 + Math.random() * 5;
+  const tree = i % 3 === 0, m = new THREE.Mesh(tree ? treeG : rockG, tree ? treeM : rockM);
+  const s = tree ? .8 + Math.random() * .7 : .6 + Math.random() * 1.4;
+  m.scale.set(s, s * (tree ? 1 : .7), s); m.position.set(Math.cos(a) * r, tree ? 1.4 * s : .3 * s, Math.sin(a) * r);
+  m.rotation.set(Math.random() * .3, Math.random() * 6, Math.random() * .3); scene.add(m);
+}
+
+/* throne and wards */
+const throneG = new THREE.Group(), darkM = new THREE.MeshLambertMaterial({color:0x2a1d3a});
+const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, .5, 8), darkM); dais.position.y = .25; throneG.add(dais);
+const spire = new THREE.Mesh(new THREE.CylinderGeometry(.45, .9, 2.6, 6), darkM); spire.position.y = 1.8; throneG.add(spire);
+const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(.6), new THREE.MeshBasicMaterial({color:0xb48cff})); crystal.position.y = 3.8; throneG.add(crystal);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(WARD, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({color:0x8fd8ff, transparent:true, opacity:.16, side:THREE.DoubleSide, depthWrite:false}));
+throneG.add(dome);
+const domeRim = new THREE.Mesh(new THREE.RingGeometry(WARD - .12, WARD, 64), new THREE.MeshBasicMaterial({color:0x8fd8ff, transparent:true, opacity:.6, side:THREE.DoubleSide}));
+domeRim.rotation.x = -Math.PI/2; domeRim.position.y = .04; throneG.add(domeRim);
+const tLight = new THREE.PointLight(0xa070ff, 1.2, 10); tLight.position.y = 4; throneG.add(tLight);
+scene.add(throneG);
+
+/* portals */
+const portals = [];
+const torusG = new THREE.TorusGeometry(1.2, .16, 8, 28), coreG = new THREE.CircleGeometry(1.05, 24), baseG = new THREE.CylinderGeometry(1.6, 1.9, .3, 8);
+function makePortal(x, z, name){
+  const g = new THREE.Group();
+  const torus = new THREE.Mesh(torusG, new THREE.MeshBasicMaterial({color:0xa070ff})); torus.position.y = 1.4; g.add(torus);
+  const core = new THREE.Mesh(coreG, new THREE.MeshBasicMaterial({color:0x3b1d73, transparent:true, opacity:.85, side:THREE.DoubleSide})); core.position.y = 1.4; g.add(core);
+  const base = new THREE.Mesh(baseG, rockM); base.position.y = .15; g.add(base);
+  g.position.set(x, 0, z); g.lookAt(0, 0, 0); scene.add(g);
+  const p = {g, x, z, torus, core, acc:0, sealed:0, frenzy:0, name}; portals.push(p); return p;
+}
+['north','east','south','west'].forEach((nm, i) => { const a = i / 4 * Math.PI * 2 - Math.PI / 2; makePortal(Math.cos(a) * (ARENA - 3), Math.sin(a) * (ARENA - 3), `the ${nm} portal`); });
+S.placed.forEach(([x, z], i) => makePortal(x, z, `your portal #${i + 1}`));
+const openPortals = () => portals.filter(p => p.sealed <= 0);
+
+/* hero */
+const heroG = new THREE.Group();
+const goldM = new THREE.MeshLambertMaterial({color:0xffd36a, emissive:0x8a5a10});
+const body = new THREE.Mesh(new THREE.CylinderGeometry(.38, .48, 1.2, 8), goldM); body.position.y = .7; heroG.add(body);
+const head = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), goldM); head.position.y = 1.55; heroG.add(head);
+const sword = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 1.4), new THREE.MeshBasicMaterial({color:0xfff4d0})); sword.position.set(.55, .9, .4); heroG.add(sword);
+const shieldM = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshBasicMaterial({color:0xffe08a, transparent:true, opacity:.28})); shieldM.position.y = .9; shieldM.visible = false; heroG.add(shieldM);
+const hLight = new THREE.PointLight(0xffc060, 1.6, 9); hLight.position.y = 2; heroG.add(hLight);
+scene.add(heroG);
+
+/* effects: rings, corpses, soul wisps, shake, slow motion */
+const fxRing = color => { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({color, transparent:true, opacity:0, side:THREE.DoubleSide})); m.rotation.x = -Math.PI/2; m.position.y = .05; scene.add(m); return {m, t:1, r:1, dur:.25}; };
+const swingFx = fxRing(0xffe39a), novaFx = fxRing(0xffb347), boomFx = fxRing(0xff6a2b), wardFx = fxRing(0x8fd8ff), fxAll = [swingFx, novaFx, boomFx, wardFx];
+const pops = Array.from({length:10}, () => fxRing(0xc6d14a)); let popI = 0; fxAll.push(...pops);
+const playFx = (fx, x, z, r, dur) => { fx.m.position.x = x; fx.m.position.z = z; fx.r = r; fx.t = 0; fx.dur = dur; };
+const pop = (x, z, r = 2.2) => playFx(pops[popI++ % pops.length], x, z, r, .35);
+let shake = 0, slowT = 0; const addShake = a => { if (!CALM) shake = Math.min(1.6, Math.max(shake, a)); };
+
+const CN = MOB ? 1500 : 3000, corpseMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(.24, .3, .07, 6), new THREE.MeshLambertMaterial({color:0x4b3a5e}), CN);
+corpseMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); corpseMesh.frustumCulled = false; corpseMesh.count = 0; scene.add(corpseMesh);
+const cx = new Float32Array(CN), cz = new Float32Array(CN), ct = new Float32Array(CN), cs = new Float32Array(CN); let cI = 0, cCount = 0;
+function corpse(x, z, s){ const i = cI++ % CN; cx[i] = x + (Math.random() - .5) * .3; cz[i] = z + (Math.random() - .5) * .3; ct[i] = t; cs[i] = s * (.8 + Math.random() * .5); cCount = Math.min(cCount + 1, CN); }
+
+const WN = MOB ? 200 : 400, wispMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(.16), new THREE.MeshBasicMaterial({color:0xc9a2ff}), WN);
+wispMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); wispMesh.frustumCulled = false; wispMesh.count = 0; scene.add(wispMesh);
+const wx = new Float32Array(WN), wz = new Float32Array(WN), w0 = new Float32Array(WN); let wN = 0, wBudget = 0, crystalPulse = 0;
+function wisp(x, z){ if (wN >= WN || wBudget <= 0) return; wBudget--; wx[wN] = x; wz[wN] = z; w0[wN] = t; wN++; }
+
+const ghost = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.75, 36), new THREE.MeshBasicMaterial({color:0x58d37f, transparent:true, opacity:.8, side:THREE.DoubleSide}));
+ghost.rotation.x = -Math.PI/2; ghost.position.y = .06; ghost.visible = false; scene.add(ghost);
+
+/* ---------- minion pools ---------- */
+const GEO = {
+  ghoul:new THREE.ConeGeometry(.28, .8, 5), imp:new THREE.TetrahedronGeometry(.36), archer:new THREE.BoxGeometry(.22, .9, .22),
+  wraith:new THREE.OctahedronGeometry(.32), bloater:new THREE.IcosahedronGeometry(.42), brute:new THREE.DodecahedronGeometry(.42, 0),
+};
+const pools = TYPES.map(T => {
+  const mesh = new THREE.InstancedMesh(GEO[T.k], new THREE.MeshLambertMaterial({color:T.col}), CAP);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false; scene.add(mesh);
+  const f = () => new Float32Array(CAP);
+  return {T, mesh, n:0, x:f(), z:f(), hp:f(), a:f(), r:f(), ph:f(), sz:f(), dm:f()};
+});
+function spawn(p, x, z, spread = 1.6){
+  if (p.n >= CAP) return -1;
+  const i = p.n++;
+  p.x[i] = x + (Math.random() - .5) * spread; p.z[i] = z + (Math.random() - .5) * spread;
+  p.hp[i] = p.T.hp * hpM() * legion(); p.a[i] = Math.random() * Math.PI * 2;
+  p.r[i] = .75 + Math.random() * (p.T.range ? 1.5 : .6) + p.T.ring; p.ph[i] = Math.random() * 6.28; p.sz[i] = 1; p.dm[i] = 1;
+  return i;
+}
+function kill(p, i, dead){
+  if (dead) { corpse(p.x[i], p.z[i], p.T.sc * p.sz[i]); if (Math.random() < .25) wisp(p.x[i], p.z[i]); }
+  const j = --p.n;
+  for (const k of ['x','z','hp','a','r','ph','sz','dm']) p[k][i] = p[k][j];
+  p.mesh.instanceMatrix.array.copyWithin(i * 16, j * 16, j * 16 + 16);
+}
+function pickType(){
+  let tot = 0; const open = pools.filter(p => !p.T.pact || S.up[p.T.pact]);
+  const w = p => p.T.w * (p.T.k === 'bloater' && tal('plague3') ? 2 : 1);
+  for (const p of open) tot += w(p);
+  let r = Math.random() * tot;
+  for (const p of open) { r -= w(p); if (r <= 0) return p; }
+  return open[0];
+}
+
+/* ---------- run state ---------- */
+const newHero = () => ({x:0, z:0, hp:hero(S.heroLv).max, alive:true, swingT:.8, novaT:5, dashT:3, shieldT:6, shield:0, auraT:1, respawn:0, slow:1, vx:0, vz:0, target:-1, raidT:12, wx:8, wz:0, wanderT:0, chan:0, hit:0});
+let H = newHero(); const spawnAt = () => { const a = Math.random() * 6.28; H.x = Math.cos(a) * 10; H.z = Math.sin(a) * 10; }; spawnAt();
+let earnedSec = 0, sps = 0, dps = 0, secT = 0, dmgSec = 0, mode = null, rageOn = false, colT = 40;
+let lastStand = false, throneMax = 1, throneHp = 1, summonCd = 0, over = false, wasWarded = true;
+const gain = v => { v *= (SK[2].t > 0 ? 3 : 1) * dreadM(); S.souls += v; earnedSec += v; };
+
+function heroAttack(rad, dmg, only){
+  const r2 = rad * rad, k = SK[1].t > 0 ? 3 : 1, st = hero(S.heroLv); let kills = 0; const rise = [];
+  for (const p of pools) {
+    if (only && !only.includes(p.T.k)) continue;
+    const m = dmg * k * (has('slayer') && (p.T.k === 'brute' || p.T.k === 'bloater') ? 4 : 1);
+    for (let i = p.n - 1; i >= 0; i--) {
+      const dx = p.x[i] - H.x, dz = p.z[i] - H.z;
+      if (dx*dx + dz*dz < r2) { p.hp[i] -= m; if (p.hp[i] <= 0) {
+        gain(p.T.soul * soulM() * legion() * p.sz[i]); if (tal('swarm4') && Math.random() < .15) rise.push(p.x[i], p.z[i]);
+        kill(p, i, true); kills++; } }
+    }
+  }
+  for (let i = 0; i < rise.length; i += 2) spawn(pools[0], rise[i], rise[i+1], .4);
+  if (has('vamp') && kills) H.hp = Math.min(st.max, H.hp + kills * st.max * .004);
+}
+function heroDies(){
+  const st = hero(S.heroLv);
+  H.alive = false; H.respawn = 3.4; heroG.visible = false;
+  gain(st.bounty); S.slain++;
+  playFx(boomFx, H.x, H.z, 10, 1.2); addShake(1.4); slowT = CALM ? 0 : 1.5; SND.death();
+  for (let n = 0; n < 40; n++) { wBudget = 40; wisp(H.x + (Math.random() - .5) * 3, H.z + (Math.random() - .5) * 3); }
+  log(`${heroName(S.heroLv)} falls. +${fmt(st.bounty * (SK[2].t > 0 ? 3 : 1) * dreadM())} souls`);
+  if (lastStand) { lastStand = false; for (const p of portals) p.sealed = 0; playFx(wardFx, 0, 0, 14, 1); log('The seals shatter. Your wards rise again'); }
+  S.heroLv++; S.best = Math.max(S.best, S.heroLv); save();
+}
+function heroRises(){
+  const prev = S.trait, pool = TRAITS.filter(x => x.id !== prev);
+  S.trait = S.heroLv >= 2 ? pool[Math.floor(Math.random() * pool.length)].id : null;
+  H = newHero(); spawnAt(); heroG.visible = true;
+  const learn = HSK.find(h => h.lv === S.heroLv), tr = trait();
+  log(`${heroName(S.heroLv)} rises: level ${S.heroLv}${tr ? `, ${tr.n}` : ''}${learn ? `. Learns ${learn.n}` : ''}`);
+  save();
+}
+function startLastStand(){
+  lastStand = true; const st = hero(S.heroLv);
+  throneMax = throneHp = st.atk / st.swing * 22 * (tal('bone2') ? 2 : 1);
+  playFx(wardFx, 0, 0, WARD, .6); addShake(.9); SND.horn();
+  log(`Every portal is sealed. Your wards fall! ${MOB ? 'Tap Summon' : 'Summon with Space'}`);
+}
+function defeat(){
+  over = true; lastStand = false; addShake(1.6); SND.death();
+  const gainD = Math.max(1, S.heroLv - 1);
+  S.dread += gainD; S.dreadTotal += gainD; S.runs++; save();
+  $('oText').innerHTML = `<b>${heroName(S.heroLv)}</b> shattered it after you slew <b>${S.slain}</b> hero${S.slain === 1 ? '' : 'es'} this run.`;
+  $('oDread').innerHTML = `You gain <b>${gainD} Dread</b> to spend on Dark Lord talents. Every Dread ever earned also gives +10% souls and damage.`;
+  $('over').classList.add('on'); $('oBtn').focus();
+}
+function newRun(keepMeta){
+  const meta = keepMeta ? {dread:S.dread, dreadTotal:S.dreadTotal, tal:S.tal, runs:S.runs, best:S.best} : {};
+  S = {...fresh(), ...meta}; applyStartTalents(); save();
+  for (const p of pools) p.n = 0; cCount = 0; wN = 0;
+  while (portals.length > 4) scene.remove(portals.pop().g);
+  for (const p of portals) { p.sealed = 0; p.frenzy = 0; p.acc = 0; }
+  for (const k of SK) { k.t = 0; k.c = 0; }
+  lastStand = false; over = false; colT = 40; H = newHero(); spawnAt(); heroG.visible = true;
+  $('log').innerHTML = ''; $('over').classList.remove('on'); setMode(null); buildTal();
+  log(`${heroName(1)} enters your realm.${S.tal.length ? ` ${S.tal.length} talents carry over.` : ''}`);
+}
+$('oBtn').addEventListener('click', () => newRun(true));
+$('oTal').addEventListener('click', () => { newRun(true); openSheet(true); showTab('tal'); });
+
+/* ---------- UI: panel ---------- */
+function buildUps(){
+  const place = `<h2>Portals</h2><button class="up" id="u-place"><span class="n">Raise a portal <span class="lv" id="l-place"></span></span><span class="c" id="c-place"></span><span class="d">${MOB ? 'Tap' : 'Click'} the arena to open a new gate. More gates means more for him to seal.</span></button>`;
+  $('ups').innerHTML = place + UP.map(u => (u.g0 ? `<h2>${u.g0}</h2>` : '') +
+    `<button class="up" id="u-${u.id}" data-id="${u.id}"><span class="n">${u.t !== undefined ? `<i style="background:${hex(TYPES[u.t].col)}"></i>` : ''}${u.n} <span class="lv" id="l-${u.id}"></span></span><span class="c" id="c-${u.id}"></span><span class="d">${u.d}</span></button>`).join('');
+}
+function buildTal(){
+  $('tal').innerHTML = `<p class="note">Lose a run to earn Dread: one per hero level you beat. Talents last forever; buy each path in order.</p>` +
+    PATHS.map(P => `<h2><i style="background:${P.col}"></i>${P.n} · ${P.d}</h2>` + P.nodes.map(nd =>
+      `<button class="up" id="t-${nd.id}" data-t="${nd.id}"><span class="n">${nd.n}</span><span class="c" id="tc-${nd.id}"></span><span class="d">${nd.d}</span></button>`).join('')).join('');
+}
+function canTal(nd){
+  if (tal(nd.id)) return false;
+  const P = PATHS.find(P => P.nodes.includes(nd)), i = P.nodes.indexOf(nd);
+  return (i === 0 || tal(P.nodes[i - 1].id)) && S.dread >= nd.c;
+}
+let anyAfford = false;
+function refreshUps(){
+  anyAfford = false;
+  for (const u of UP) {
+    const b = $('u-' + u.id), m = maxed(u), c = cost(u), ok = !m && S.souls >= c;
+    $('c-' + u.id).textContent = m ? 'Done' : fmt(c);
+    $('l-' + u.id).textContent = u.max === 1 ? '' : (S.up[u.id] ? `lv ${S.up[u.id]}` : '');
+    b.disabled = !ok; b.classList.toggle('ok', ok); anyAfford ||= ok;
+  }
+  const pb = $('u-place'), full = S.placed.length >= MAXPLACED, pc = placeCost();
+  $('c-place').textContent = full ? 'Done' : fmt(pc);
+  $('l-place').textContent = `${S.placed.length}/${MAXPLACED}`;
+  pb.disabled = full || (S.souls < pc && mode !== 'place'); pb.classList.toggle('ok', !full && S.souls >= pc);
+  for (const P of PATHS) P.nodes.forEach((nd, i) => {
+    const b = $('t-' + nd.id); if (!b) return; const own = tal(nd.id), ok = canTal(nd);
+    const prevOwned = i === 0 || tal(P.nodes[i - 1].id);
+    $('tc-' + nd.id).textContent = own ? 'Owned' : prevOwned ? `${nd.c} Dread` : 'Locked';
+    b.disabled = !ok; b.classList.toggle('ok', ok); b.classList.toggle('own', own);
+  });
+}
+buildUps(); buildTal();
+$('ups').addEventListener('click', e => {
+  const b = e.target.closest('.up'); if (!b || over) return;
+  if (b.id === 'u-place') { setMode(mode === 'place' ? null : 'place'); if (MOB && mode) openSheet(false); return; }
+  const u = UP.find(x => x.id === b.dataset.id); if (!u || maxed(u)) return;
+  const c = cost(u); if (S.souls < c) return;
+  S.souls -= c; S.up[u.id]++; SND.buy();
+  if (u.id === 'legion') log(`Legion ${S.up.legion}: every body now holds ${fmt(legion())} minions`);
+  if (u.t !== undefined) log(`${TYPES[u.t].n}s answer your call`);
+  save(); refreshUps();
+});
+$('tal').addEventListener('click', e => {
+  const b = e.target.closest('.up'); if (!b) return;
+  const nd = PATHS.flatMap(P => P.nodes).find(n => n.id === b.dataset.t); if (!nd || !canTal(nd)) return;
+  S.dread -= nd.c; S.tal.push(nd.id); applyStartTalents(); SND.buy(); log(`Talent learned: ${nd.n}`); save(); refreshUps();
+});
+function showTab(w){
+  $('tabH').setAttribute('aria-selected', w === 'ups'); $('tabD').setAttribute('aria-selected', w === 'tal');
+  $('ups').hidden = w !== 'ups'; $('tal').hidden = w !== 'tal';
+}
+$('tabH').addEventListener('click', () => showTab('ups')); $('tabD').addEventListener('click', () => showTab('tal'));
+function openSheet(on){ $('side').classList.toggle('open', on); }
+$('openSheet').addEventListener('click', () => openSheet(!$('side').classList.contains('open')));
+$('closeSheet').addEventListener('click', () => openSheet(false));
+
+/* ---------- UI: skills ---------- */
+$('skills').innerHTML = SK.map((k, i) => `<button class="sk" id="k-${i}" title="${k.d}" aria-label="${k.n}: ${k.d}"><kbd>${k.k}</kbd><b>${k.n}</b><small id="kt-${i}">Ready</small><span class="cd" id="kc-${i}"></span></button>`).join('') +
+  `<button class="sk" id="k-3" disabled title="Only in a last stand: summon a burst of minions at your throne" aria-label="Summon at the throne, last stand only"><kbd>Space</kbd><b>Summon</b><small id="kt-3">Last stand</small><span class="cd" id="kc-3"></span></button>`;
+$('skills').addEventListener('click', e => { const b = e.target.closest('.sk'); if (b) useSkill(+b.id.slice(2)); });
+$('hsk').innerHTML = HSK.map((h, i) => `<span id="h-${i}">${h.n}<i></i></span>`).join('');
+function useSkill(i){
+  if (over) return;
+  if (i === 3) { summon(); return; }
+  const k = SK[i]; if (k.c > 0) return;
+  if (k.id === 'frenzy') { setMode(mode === 'frenzy' ? null : 'frenzy'); return; }
+  k.t = k.dur; k.c = k.cd; SND.cast(); addShake(.3);
+  log(k.id === 'rage' ? 'Bloodrage! The horde forgets fear, and armour' : 'Soul feast: every death pays triple');
+}
+function summon(){
+  if (!lastStand || summonCd > 0) return;
+  summonCd = .3; SND.summon(); addShake(.15);
+  for (let n = 0; n < 18; n++) { const a = Math.random() * 6.28; spawn(pickType(), Math.cos(a) * 2.6, Math.sin(a) * 2.6, .8); }
+  pop(0, 0, 4);
+}
+function setMode(m){
+  if (m === 'place' && (S.placed.length >= MAXPLACED || S.souls < placeCost())) m = null;
+  mode = m; stage.classList.toggle('aim', !!m); ghost.visible = m === 'place' && !MOB;
+  const md = $('mode'), v = MOB ? 'Tap' : 'Click'; md.classList.toggle('on', !!m);
+  md.textContent = m === 'place' ? `${v} the arena to raise a portal · ${MOB ? 'tap the button again' : 'Esc'} to cancel` : m === 'frenzy' ? `${v} a portal to frenzy it (breaks a seal)` : '';
+  $('k-0').classList.toggle('aim', m === 'frenzy');
+  refreshUps();
+}
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { setMode(null); openSheet(false); }
+  if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); useSkill(3); return; }
+  const i = ['1','2','3'].indexOf(e.key); if (i >= 0) useSkill(i);
+});
+
+/* ---------- pointer: tap to place / frenzy, pinch or wheel to zoom ---------- */
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), v2 = new THREE.Vector2(), hit = new THREE.Vector3();
+function groundAt(e){
+  const r = renderer.domElement.getBoundingClientRect();
+  v2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(v2, cam); return ray.ray.intersectPlane(plane, hit) ? hit : null;
+}
+function canPlace(x, z){
+  const r = Math.hypot(x, z);
+  if (r > ARENA - 2 || r < WARD + 2) return false;
+  for (const p of portals) if (Math.hypot(p.x - x, p.z - z) < 3.5) return false;
+  return !(H.alive && Math.hypot(H.x - x, H.z - z) < 4);
+}
+let zoom = 1, pinch0 = 0, zoom0 = 1; const ptrs = new Map();
+stage.addEventListener('pointerdown', e => {
+  if (e.target !== renderer.domElement) return;
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = zoom; return; }
+  if (!mode || over) return;
+  const g = groundAt(e); if (!g) return;
+  if (mode === 'place') {
+    const c = placeCost();
+    if (!canPlace(g.x, g.z) || S.souls < c) { log('Too close to the hero, your wards, another portal or the edge'); return; }
+    S.souls -= c; S.placed.push([+g.x.toFixed(2), +g.z.toFixed(2)]); SND.cast(); addShake(.3);
+    makePortal(g.x, g.z, `your portal #${S.placed.length}`); log('A new portal tears open'); save(); setMode(null);
+  } else if (mode === 'frenzy') {
+    let best = null, bd = MOB ? 6 : 4.5;
+    for (const p of portals) { const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < bd) { bd = d; best = p; } }
+    if (!best) { log('Tap closer to a portal'); return; }
+    const broke = best.sealed > 0;
+    best.frenzy = SK[0].dur; best.sealed = 0; SK[0].t = SK[0].dur; SK[0].c = SK[0].cd; SND.cast(); addShake(.35);
+    log(`Frenzy! ${cap1(best.name)} ${broke ? 'bursts its seal and ' : ''}pours out minions`); setMode(null);
+  }
+});
+stage.addEventListener('pointermove', e => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2 && pinch0) { const [a, b] = [...ptrs.values()]; zoom = Math.min(1.9, Math.max(.45, zoom0 * pinch0 / Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])))); return; }
+  if (mode !== 'place' || MOB) return; const g = groundAt(e); if (!g) return;
+  ghost.position.x = g.x; ghost.position.z = g.z; ghost.material.color.setHex(canPlace(g.x, g.z) ? 0x58d37f : 0xff4a3d);
+});
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; };
+stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+stage.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(1.9, Math.max(.45, zoom * (e.deltaY > 0 ? 1.1 : .9))); }, {passive:false});
+
+let armed = false;
+$('reset').addEventListener('click', () => {
+  if (!armed) { armed = true; $('reset').textContent = 'Sure? Wipes talents too'; setTimeout(() => { armed = false; $('reset').textContent = 'Reset all'; }, 3000); return; }
+  armed = false; $('reset').textContent = 'Reset all'; newRun(false);
+});
+
+let baseZoom = 1;
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); baseZoom = cam.aspect < .8 ? 1.55 : cam.aspect < 1.1 ? 1.2 : 1; }
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+/* ---------- loop ---------- */
+let last = performance.now(), t = 0, uiT = 0, saveT = 0, camX = 0, camZ = 0, zoomFx = 1;
+function frame(now){
+  const real = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+  slowT = Math.max(0, slowT - real);
+  const ts = slowT > .5 ? .18 : slowT > 0 ? .18 + (1 - slowT / .5) * .82 : 1;
+  const dt = over ? 0 : real * ts; t += dt;
+  wBudget = Math.min(12, wBudget + (MOB ? 3 : 6));
+  const st = hero(S.heroLv), L = legion(), dm = dmgM();
+  for (const k of SK) { k.t = Math.max(0, k.t - dt); k.c = Math.max(0, k.c - dt); }
+  summonCd = Math.max(0, summonCd - dt);
+  const rage = SK[1].t > 0;
+  if (rage !== rageOn) { rageOn = rage; for (const p of pools) p.mesh.material.emissive.setHex(rage ? 0x8a1010 : 0); }
+  const sm = spdM() * (rage ? 2.5 : 1), dk = dm * L * (rage ? 4 : 1);
+
+  for (const p of portals) {
+    if (p.frenzy > 0) p.frenzy -= dt;
+    if (p.sealed > 0) {
+      if (!lastStand) p.sealed -= dt;
+      p.core.material.opacity = .2; p.torus.material.color.setHex(0xffcf5a);
+      if (p.sealed <= 0) log(`The seal on ${p.name} fades`);
+      continue;
+    }
+    p.core.material.opacity = .85; p.torus.material.color.setHex(0xa070ff);
+    p.core.material.color.setHex(p.frenzy > 0 ? 0xff5a2a : 0x3b1d73);
+    p.acc += rate() * (p.frenzy > 0 ? 5 : 1) * dt;
+    while (p.acc >= 1) { p.acc--; if (spawn(pickType(), p.x * .92, p.z * .92) < 0) { p.acc = 0; break; } }
+  }
+  const warded = openPortals().length > 0;
+  if (H.alive && !warded && !lastStand && !over) startLastStand();
+  if (lastStand && warded) { lastStand = false; log('A seal bursts! Your wards rise again'); }
+  if (warded !== wasWarded) { wasWarded = warded; if (warded) playFx(wardFx, 0, 0, WARD, .6); }
+  dome.visible = domeRim.visible = !lastStand;
+  if (tal('bone4') && H.alive && (colT -= dt) <= 0) {
+    colT = 40; const op = openPortals(), p = op[Math.floor(Math.random() * op.length)] || portals[0];
+    const i = spawn(pools[5], p.x * .85, p.z * .85, .5);
+    if (i >= 0) { const b = pools[5]; b.sz[i] = 2.6; b.hp[i] *= 40; b.dm[i] = 10; log('A bone colossus rises from the dead'); addShake(.6); SND.horn(); }
+  }
+
+  // minions
+  let fx = 0, fz = 0, wsum = 0, near = 0, touch = 0, dmg = 0;
+  for (const p of pools) {
+    const T = p.T, spdBase = T.spd * sm * dt * ((T.k === 'ghoul' || T.k === 'imp') && tal('swarm1') ? 1.2 : 1), a = p.mesh.instanceMatrix.array;
+    const range = T.range ? T.range + (tal('bone3') ? 2 : 0) : 0, crBase = range || (1.7 + T.ring), fly = T.k === 'wraith';
+    const tdm = T.dmg * dk * (T.k === 'archer' && tal('bone3') ? 3 : 1), burst = T.burst ? T.burst * dm * L * (rage ? 2 : 1) * (tal('plague3') ? 2 : 1) * (has('fireproof') ? .1 : 1) : 0;
+    for (let i = p.n - 1; i >= 0; i--) {
+      let x = p.x[i], z = p.z[i], tx, tz; const sz = p.sz[i], s = T.sc * sz, spd = spdBase / (sz > 1 ? 1.6 : 1);
+      if (H.alive) { tx = H.x + Math.cos(p.a[i]) * (p.r[i] + (sz - 1) * .8); tz = H.z + Math.sin(p.a[i]) * (p.r[i] + (sz - 1) * .8); }
+      else { tx = Math.cos(p.a[i]) * (p.r[i] + 5) * 1.3; tz = Math.sin(p.a[i]) * (p.r[i] + 5) * 1.3; }
+      const dx = tx - x, dz = tz - z, d = Math.sqrt(dx*dx + dz*dz);
+      if (d > .05) { const k = Math.min(d, spd) / d; x += dx * k; z += dz * k; }
+      p.x[i] = x; p.z[i] = z;
+      if (H.alive) {
+        const hx = x - H.x, hz = z - H.z, h2 = hx*hx + hz*hz, cr = crBase + (sz - 1) * .9;
+        if (h2 < cr * cr) {
+          if (burst) { dmg += burst; gain(T.soul * soulM() * L); pop(x, z); addShake(.12); SND.pop(); kill(p, i, true); continue; }
+          dmg += tdm * p.dm[i] * dt; if (!range) touch++;
+        }
+        if (h2 < 49) { const inv = 1 / (h2 + .4); fx -= hx * inv; fz -= hz * inv; wsum += inv; near++; }
+      }
+      const o = i * 16, bob = Math.abs(Math.sin(t * (fly ? 4 : 9) + p.ph[i])) * (fly ? .4 : .18);
+      a[o] = s; a[o+1] = 0; a[o+2] = 0; a[o+3] = 0;
+      a[o+4] = 0; a[o+5] = s; a[o+6] = 0; a[o+7] = 0;
+      a[o+8] = 0; a[o+9] = 0; a[o+10] = s; a[o+11] = 0;
+      a[o+12] = x; a[o+13] = T.y * s + bob; a[o+14] = z; a[o+15] = 1;
+    }
+    p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // hero
+  let status = '';
+  if (H.alive && !over) {
+    if (H.shield > 0) dmg = 0;
+    if (tal('plague2') && touch >= 25 && H.shield <= 0) dmg += st.max * .015 * dt;
+    const regen = tal('plague4') ? 0 : st.max * .015 * dt;
+    H.hp = Math.min(st.max, H.hp + regen - dmg); dmgSec += dmg;
+    if (dmg > st.max * .04) { H.hit = .15; addShake(.25); }
+    let mx = 0, mz = 0;
+    const fl = Math.sqrt(fx*fx + fz*fz), crowded = near > 6;
+    const open = wsum > 0 ? fl / wsum : 1;
+    H.slow = near > 20 ? Math.max(has('fleet') ? .7 : .12, Math.min(1, open * (tal('swarm3') ? 1.1 : 2.2))) : 1;
+    const toward = (x, z, w) => { const dx = x - H.x, dz = z - H.z, d = Math.hypot(dx, dz) || 1; mx += dx / d * w; mz += dz / d * w; return d; };
+    if (lastStand) {
+      const d = toward(0, 0, 1);
+      if (crowded) { mx += fx / (fl || 1) * .6; mz += fz / (fl || 1) * .6; }
+      if (d < 3.4) { mx = mz = 0; throneHp -= st.atk / st.swing * dt; status = 'Striking your throne!'; shake = Math.max(shake, CALM ? 0 : .12); crystalPulse = 1; }
+      else status = 'Marching on your throne';
+      if (throneHp <= 0) defeat();
+    } else if (crowded) {
+      mx = fx / (fl || 1); mz = fz / (fl || 1); H.target = -1; H.chan = 0;
+    } else {
+      H.raidT -= dt;
+      const opens = openPortals();
+      if (S.heroLv >= 2 && H.raidT <= 0 && (H.target < 0 || portals[H.target].sealed > 0) && opens.length) H.target = portals.indexOf(opens[Math.floor(Math.random() * opens.length)]);
+      if (H.target >= 0 && portals[H.target] && portals[H.target].sealed <= 0) {
+        const p = portals[H.target], d = toward(p.x, p.z, 1);
+        if (d < 2.6) {
+          mx = mz = 0;
+          if (tal('swarm3') && H.slow < .6) { H.chan = 0; status = 'Too swarmed to seal'; }
+          else { H.chan += dt * (has('warden') ? 2 : 1); status = `Sealing ${p.name}…`; }
+          if (H.chan >= CHANNEL) { p.sealed = sealTime(); p.frenzy = 0; H.chan = 0; H.target = -1; H.raidT = 3; log(`${heroName(S.heroLv)} seals ${p.name}`); pop(p.x, p.z, 3); SND.seal(); }
+        } else status = `Heading for ${p.name}`;
+      } else {
+        H.target = -1; H.chan = 0;
+        if ((H.wanderT -= dt) <= 0) { H.wanderT = 2 + Math.random() * 2; const a = Math.random() * 6.28, r = 7 + Math.random() * 6; H.wx = Math.cos(a) * r; H.wz = Math.sin(a) * r; }
+        if (Math.hypot(H.wx - H.x, H.wz - H.z) > .5) toward(H.wx, H.wz, .5);
+      }
+    }
+    const rr = Math.hypot(H.x, H.z);
+    if (rr > ARENA * .72) { const k = (rr - ARENA * .72) * .6; mx -= H.x / rr * k; mz -= H.z / rr * k; }
+    const ml = Math.hypot(mx, mz), sp = ml > 0 ? st.spd * H.slow : 0;
+    H.vx += ((ml ? mx / ml : 0) * sp - H.vx) * Math.min(1, dt * 6); H.vz += ((ml ? mz / ml : 0) * sp - H.vz) * Math.min(1, dt * 6);
+    H.x += H.vx * dt; H.z += H.vz * dt;
+    const r2 = Math.hypot(H.x, H.z);
+    if (r2 > ARENA - 1) { H.x *= (ARENA - 1) / r2; H.z *= (ARENA - 1) / r2; }
+    if (!lastStand && r2 < WARD + .6) { const k = (WARD + .6) / (r2 || 1); H.x *= k; H.z *= k; }
+    H.dashT -= dt; H.novaT -= dt; H.shieldT -= dt; H.auraT -= dt; H.shield = Math.max(0, H.shield - dt); H.hit = Math.max(0, H.hit - real);
+    if (S.heroLv >= 3 && H.dashT <= 0 && H.slow < .5) { H.dashT = 5; H.x += mx / (ml || 1) * 4; H.z += mz / (ml || 1) * 4; playFx(swingFx, H.x, H.z, 2, .3); SND.swing(); }
+    if ((H.swingT -= dt) <= 0) {
+      H.swingT = st.swing; heroAttack(st.rad, st.atk); playFx(swingFx, H.x, H.z, st.rad, .25); SND.swing();
+      if (has('hawk')) heroAttack(9, st.atk, ['archer']);
+    }
+    if (has('aura') && H.auraT <= 0) { H.auraT = .6; heroAttack(3.4, st.atk, ['imp', 'wraith']); }
+    if (S.heroLv >= 5 && H.novaT <= 0) { H.novaT = 7; heroAttack(st.rad * 2.2, st.atk * 2); playFx(novaFx, H.x, H.z, st.rad * 2.2, .5); addShake(.7); SND.nova(); }
+    if (S.heroLv >= 7 && H.shieldT <= 0 && H.hp < st.max * .6) { H.shieldT = 14; H.shield = 2.5; log(`${heroName(S.heroLv)} raises a divine shield`); SND.seal(); }
+    shieldM.visible = H.shield > 0;
+    goldM.emissive.setHex(H.hit > 0 ? 0xff4020 : 0x8a5a10);
+    heroG.position.set(H.x, 0, H.z);
+    if (Math.abs(H.vx) + Math.abs(H.vz) > .05) heroG.rotation.y = Math.atan2(H.vx, H.vz);
+    sword.rotation.y = H.swingT > st.swing - .2 ? t * 30 : 0;
+    if (H.hp <= 0) heroDies();
+  } else if (!over && (H.respawn -= dt) <= 0) heroRises();
+
+  // effects
+  for (const f of fxAll) if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.dur); const s = .2 + f.t * f.r; f.m.scale.set(s, s, s); f.m.material.opacity = (1 - f.t) * .9; }
+  { const a = corpseMesh.instanceMatrix.array;
+    for (let i = 0; i < cCount; i++) { const age = t - ct[i], k = age < 8 ? 1 : Math.max(0, 1 - (age - 8) / 3), s = cs[i] * k, o = i * 16;
+      a[o] = s; a[o+1] = 0; a[o+2] = 0; a[o+3] = 0; a[o+4] = 0; a[o+5] = s; a[o+6] = 0; a[o+7] = 0; a[o+8] = 0; a[o+9] = 0; a[o+10] = s; a[o+11] = 0; a[o+12] = cx[i]; a[o+13] = .03; a[o+14] = cz[i]; a[o+15] = 1; }
+    corpseMesh.count = cCount; corpseMesh.instanceMatrix.needsUpdate = true; }
+  { const a = wispMesh.instanceMatrix.array;
+    for (let i = wN - 1; i >= 0; i--) {
+      const f = (t - w0[i]) / 1.5;
+      if (f >= 1) { crystalPulse = Math.min(1, crystalPulse + .08); wN--; wx[i] = wx[wN]; wz[i] = wz[wN]; w0[i] = w0[wN]; a.copyWithin(i * 16, wN * 16, wN * 16 + 16); continue; }
+      const e = f * f * (3 - 2 * f), x = wx[i] * (1 - e), z = wz[i] * (1 - e), y = .6 + e * 3.2 + Math.sin(f * Math.PI) * 3, s = 1 - f * .5, o = i * 16;
+      a[o] = s; a[o+1] = 0; a[o+2] = 0; a[o+3] = 0; a[o+4] = 0; a[o+5] = s; a[o+6] = 0; a[o+7] = 0; a[o+8] = 0; a[o+9] = 0; a[o+10] = s; a[o+11] = 0; a[o+12] = x; a[o+13] = y; a[o+14] = z; a[o+15] = 1;
+    }
+    wispMesh.count = wN; wispMesh.instanceMatrix.needsUpdate = true; }
+  crystalPulse = Math.max(0, crystalPulse - real * 1.5);
+  portals.forEach((p, i) => { p.torus.rotation.z = t * (p.sealed > 0 ? 0 : p.frenzy > 0 ? 6 : i % 2 ? .8 : -.8); });
+  crystal.rotation.y = t; crystal.position.y = 3.8 + Math.sin(t * 2) * .2; crystal.scale.setScalar(1 + crystalPulse * .5);
+  crystal.material.color.setHex(lastStand ? (Math.sin(t * 10) > 0 ? 0xff3b3b : 0xb48cff) : 0xb48cff);
+  tLight.intensity = 1.2 + crystalPulse * 1.5;
+  dome.material.opacity = .12 + Math.sin(t * 2) * .04;
+  if (mode === 'place') ghost.material.opacity = .55 + Math.sin(t * 6) * .25;
+
+  // camera: follow, slow-mo zoom on a kill, shake
+  const tx = lastStand ? H.x * .3 : H.x * .55, tz = lastStand ? H.z * .3 : H.z * .55, kk = Math.min(1, real * (slowT > 0 ? 5 : 2));
+  camX += ((slowT > 0 ? H.x : tx) - camX) * kk; camZ += ((slowT > 0 ? H.z : tz) - camZ) * kk;
+  zoomFx += ((slowT > 0 ? .55 : 1) - zoomFx) * Math.min(1, real * 4);
+  const Z = zoom * baseZoom * zoomFx, sx = (Math.random() - .5) * shake, sz = (Math.random() - .5) * shake;
+  shake *= Math.exp(-6 * real);
+  cam.position.set(camX + sx, 30 * Z, camZ + 20 * Z + sz); cam.lookAt(camX + sx * .6, 0, camZ - 1 + sz * .6);
+  renderer.render(scene, cam);
+
+  if ((secT += real) >= 1) { sps = sps * .5 + earnedSec / secT * .5; dps = dps * .5 + dmgSec / secT * .5; earnedSec = 0; dmgSec = 0; secT = 0; }
+  if ((uiT += real) >= .15) { uiT = 0; drawUI(st, L, status); }
+  if ((saveT += real) >= 10) { saveT = 0; save(); }
+  requestAnimationFrame(frame);
+}
+function drawUI(st, L, status){
+  const bodies = pools.reduce((s, p) => s + p.n, 0), minions = bodies * L;
+  if (soundOn && rumG) { const lg = Math.log10(1 + minions); rumG.gain.setTargetAtTime(Math.min(.9, lg / 6), AC.currentTime, .3); rumF.frequency.setTargetAtTime(90 + lg * 70, AC.currentTime, .3); }
+  $('sSouls').textContent = fmt(S.souls); $('mSouls').textContent = fmt(S.souls); $('sSps').textContent = fmt(sps);
+  $('sMin').textContent = fmt(minions); $('sDps').textContent = fmt(dps);
+  $('sSlain').textContent = fmt(S.slain); $('sLeg').textContent = '×' + fmt(L);
+  $('sDread').textContent = S.dread; $('sDreadL').textContent = `unspent Dread · ${S.dreadTotal} earned`;
+  $('tabDn').textContent = S.dread ? `· ${S.dread}` : '';
+  $('sBest').textContent = S.best;
+  $('hName').textContent = heroName(S.heroLv); $('hLv').textContent = 'Level ' + S.heroLv;
+  const hp = H.alive ? Math.max(0, H.hp) : 0;
+  $('hBar').style.width = (hp / st.max * 100).toFixed(1) + '%';
+  $('hHp').textContent = H.alive ? `${fmt(hp)} / ${fmt(st.max)}` : 'Fallen… rising again';
+  const tag = $('hTag'), enc = H.alive && H.slow < .6; tag.textContent = enc ? 'Encircled: slowed' : status; tag.classList.toggle('on', H.alive && (enc || !!status));
+  const tr = trait(); $('hTrait').innerHTML = tr ? `<b>${tr.n}</b><span>: ${tr.d}</span>` : '<span>No trait yet. Later heroes roll one.</span>';
+  const ready = [1 - H.swingT / st.swing, 1, 1 - H.dashT / 5, 1 - H.novaT / 7, H.shield > 0 ? 1 : 1 - H.shieldT / 14];
+  HSK.forEach((h, i) => {
+    const el = $('h-' + i), lock = S.heroLv < h.lv;
+    el.classList.toggle('lock', lock); el.classList.toggle('hot', !lock && (i === 4 ? H.shield > 0 : i === 1 ? H.chan > 0 : ready[i] >= 1));
+    el.firstChild.textContent = lock ? `${h.n} · Lv ${h.lv}` : h.n;
+    el.lastChild.style.width = lock ? '0' : (i === 1 ? H.chan / CHANNEL : Math.max(0, Math.min(1, ready[i]))) * 100 + '%';
+  });
+  const opens = openPortals().length;
+  $('throne').classList.toggle('ls', lastStand);
+  $('pips').innerHTML = portals.map(p => `<i class="${p.sealed > 0 ? 'seal' : ''}"></i>`).join('');
+  $('tTitle').textContent = lastStand ? 'Last stand!' : 'Your wards hold';
+  $('tSub').textContent = `${opens}/${portals.length} open`;
+  $('tBarW').hidden = !lastStand;
+  $('tBar').style.width = (Math.max(0, throneHp) / throneMax * 100).toFixed(1) + '%';
+  const nextFade = Math.min(...portals.filter(p => p.sealed > 0).map(p => p.sealed));
+  $('tNote').textContent = lastStand ? `Throne ${fmt(Math.max(0, throneHp))} / ${fmt(throneMax)}. Kill him before he breaks it.`
+    : S.heroLv < 2 ? 'This first hero cannot seal portals yet.'
+    : isFinite(nextFade) ? `He must seal all to reach you. Next seal fades in ${Math.ceil(nextFade)}s.` : 'He must seal every portal to reach you.';
+  SK.forEach((k, i) => {
+    $('k-' + i).classList.toggle('on', k.t > 0);
+    $('kt-' + i).textContent = k.t > 0 ? `Active ${Math.ceil(k.t)}s` : k.c > 0 ? `${Math.ceil(k.c)}s` : 'Ready';
+    $('kc-' + i).style.height = (k.t > 0 ? 0 : k.c / k.cd * 100) + '%';
+  });
+  const sb = $('k-3'); sb.disabled = !lastStand; sb.classList.toggle('big', lastStand);
+  $('kt-3').textContent = lastStand ? (MOB ? 'Tap fast!' : 'Mash it!') : 'Last stand';
+  refreshUps();
+  $('openSheet').classList.toggle('ok', anyAfford || S.dread > 0);
+}
+applyStartTalents();
+log(`${heroName(S.heroLv)} enters your realm. Level ${S.heroLv}.`);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
