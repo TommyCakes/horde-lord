@@ -151,6 +151,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     <button class="pill" id="openSheet"><b id="mSouls">0</b> souls · Upgrades</button>
   </div>
   <div class="skills" id="skills"></div>
+  <div class="over" id="away"><div><h2 style="color:var(--gold)">While you were away</h2><p id="awT"></p><p id="awG"></p><button id="awBtn">Collect</button></div></div>
   <div class="over" id="over"><div>
     <h2 id="oTitle">Your throne is broken</h2>
     <p id="oText"></p>
@@ -175,6 +176,14 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--fire);background:#241a2c}
 .tabs button:focus-visible{outline:2px solid var(--fire)}
 .tabs em{font-style:normal;color:#c9a2ff}
+.tabs button{font-size:15px}
+.amt{display:flex;gap:6px;align-items:center;margin:10px 2px 0}
+.amt span{color:var(--muted);font-size:14px;margin-right:2px}
+.amt button{flex:1;min-height:40px;background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);font:600 15px Grenze,Georgia,serif;cursor:pointer}
+.amt button[aria-pressed=true]{color:var(--ink);border-color:var(--fire);background:#241a2c}
+.amt button:focus-visible{outline:2px solid var(--fire)}
+.kstat{display:flex;gap:16px;margin:12px 2px 0;font-size:15px;color:var(--muted)}
+.kstat b{color:var(--gold);font-size:22px;display:block;line-height:1.1}
 .cap{font-size:13px;color:var(--fire);padding:6px 16px 0;min-height:1em}
 .pane{overflow-y:auto;padding:0 12px 12px;flex:1;overscroll-behavior:contain}
 .pane h2{font:600 15px Grenze,serif;color:var(--muted);margin:14px 2px 0}
@@ -252,10 +261,11 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     <div class="dread"><b id="sDread">0</b><small id="sDreadL">unspent Dread</small></div>
     <div><b id="sBest">1</b><small>best hero level</small></div>
   </div>
-  <div class="tabs" role="tablist"><button role="tab" id="tabH" aria-selected="true">Horde</button><button role="tab" id="tabD" aria-selected="false">Dark Lord <em id="tabDn"></em></button></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tabH" aria-selected="true">Horde</button><button role="tab" id="tabD" aria-selected="false">Dark Lord <em id="tabDn"></em></button><button role="tab" id="tabK" aria-selected="false">Kingdom <em id="tabKn"></em></button></div>
   <div class="cap" id="cap"></div>
   <div class="pane" id="ups"></div>
   <div class="pane" id="tal" hidden></div>
+  <div class="pane" id="king" hidden></div>
   <div class="foot"><span>Greybox prototype · saves in this browser</span><button id="reset">Reset all</button></div>
 </aside>
 </div>
@@ -276,11 +286,15 @@ const ARENA = 20, CAP = MOB ? 2500 : 4000, KEY = 'hordelord-v1', MAXPLACED = 8, 
 
 /* ---------- state ---------- */
 const freshUp = () => ({rate:0,claws:0,hide:0,harvest:0,haste:0,legion:0,imps:0,archers:0,wraiths:0,bloaters:0,brutes:0});
-const fresh = () => ({souls:0, heroLv:1, gen:1, realm:1, realmMax:1, champ:false, slain:0, placed:[], trait:null, dread:0, dreadTotal:0, tal:[], runs:0, best:1, up:freshUp()});
+const fresh = () => ({souls:0, heroLv:1, gen:1, realm:1, realmMax:1, champ:false, slain:0, placed:[], trait:null, dread:0, dreadTotal:0, tal:[], runs:0, best:1, up:freshUp(), treeV:2, crowns:0, kingdoms:0, cu:{}, steward:true});
 let S = fresh();
-try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); S = {...fresh(), ...d, placed:Array.isArray(d.placed) ? d.placed : [], tal:Array.isArray(d.tal) ? d.tal : [], up:{...freshUp(), ...(d.up||{})}}; if (d.dreadTotal === undefined) S.dreadTotal = S.dread || 0; } } catch(e) {}
+try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); S = {...fresh(), ...d, placed:Array.isArray(d.placed) ? d.placed : [], tal:Array.isArray(d.tal) ? d.tal : [], up:{...freshUp(), ...(d.up||{})}}; if (d.dreadTotal === undefined) S.dreadTotal = S.dread || 0; if (d.treeV !== 2) S.treeV = 0; } } catch(e) {}
 S.best = Math.max(S.best || 1, S.heroLv); if (!S.gen) S.gen = S.slain + 1;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+S.cu = S.cu || {}; S.crowns = S.crowns || 0; S.kingdoms = S.kingdoms || 0;
+let migrated = 0;
+if (S.treeV !== 2) { migrated = (S.tal || []).length * 2; S.dread = (S.dread || 0) + migrated; S.tal = []; S.treeV = 2; }   // the tree was rebuilt: refund it
+let spsNow = 0;
+const save = () => { S.lastSeen = Date.now(); S.spsSave = spsNow; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const tal = id => S.tal.includes(id);
 
 /* ---------- content ---------- */
@@ -306,12 +320,12 @@ const TYPES = [
 ];
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const UP = [
-  {id:'rate',    g0:'Upgrades', n:'Summoning chant', d:'+25% spawn rate at every portal', b:10, g:1.55},
-  {id:'claws',   n:'Sharper claws',   d:'+30% minion damage', b:15, g:1.6},
-  {id:'hide',    n:'Thicker hide',    d:'+35% minion health: survive one more swing', b:15, g:1.6},
-  {id:'harvest', n:'Soul harvest',    d:'+25% souls from every corpse', b:25, g:1.7},
-  {id:'haste',   n:'Hellhaste',       d:'+10% minion speed: catch a fleeing hero', b:40, g:1.8, max:12},
-  {id:'legion',  n:'Legion',          d:'Each body becomes a squad: ×3 minions per body', b:800, g:14},
+  {id:'rate',    g0:'Upgrades', n:'Summoning chant', d:'+10% spawn rate a level · ×2 every 25 levels', b:10, g:1.12},
+  {id:'claws',   n:'Sharper claws',   d:'+10% minion damage a level · ×2 every 25 levels', b:15, g:1.12},
+  {id:'hide',    n:'Thicker hide',    d:'+12% minion health a level · ×2 every 25 levels', b:15, g:1.12},
+  {id:'harvest', n:'Soul harvest',    d:'+10% souls from corpses a level · ×2 every 25 levels', b:25, g:1.14},
+  {id:'haste',   n:'Hellhaste',       d:'+3% minion speed a level', b:40, g:1.18, max:30},
+  {id:'legion',  n:'Legion',          d:'+1 minion per body a level · ×2 every 10 levels', b:500, g:1.45},
   {id:'imps',    g0:'Pacts', n:'Pact of imps', t:1, d:'Fast, fragile red swarmers', b:250, g:1, max:1},
   {id:'archers', n:'Pact of bone',    t:2, d:'Archers that stand off and shoot from range', b:900, g:1, max:1},
   {id:'wraiths', n:'Pact of the veil', t:3, d:'Flying wraiths, the fastest thing in the arena', b:2500, g:1, max:1},
@@ -319,36 +333,64 @@ const UP = [
   {id:'brutes',  n:'Pact of brutes',  t:5, d:'Slow green hulks with huge health and fists', b:15000, g:1, max:1},
 ];
 const BR = [
-  {k:'swarm', n:'Swarm', col:'#a37bff', ang:-Math.PI / 2,
-    minors:[['Teeming gates', '+10% spawn rate', {rate:.1}], ['Quick feet', '+8% minion speed', {spd:.08}], ['Brood pits', '+10% spawn rate', {rate:.1}], ['Pack hunters', '+15% minion damage', {dmg:.15}]],
-    notes:[['swarm1', 'Teeming', 'Portals spawn 50% more; ghouls and imps move 20% faster'], ['swarm2', 'Hive start', 'Every run starts with Pact of imps and Summoning chant lv 5'], ['swarm3', 'Overrun', 'Encirclement slows him twice as hard and breaks his sealing'], ['swarm4', 'Endless tide', 'Each minion he kills has a 15% chance to rise again as a ghoul']]},
-  {k:'plague', n:'Plague', col:'#c6d14a', ang:Math.PI / 6,
-    minors:[['Grave tithe', '+12% souls', {soul:.12}], ['Septic claws', '+15% minion damage', {dmg:.15}], ['Bloated flesh', '+15% minion health', {hp:.15}], ['Soul rot', '+20% souls', {soul:.2}]],
-    notes:[['plague1', 'Pact of rot', 'Every run starts with bloaters unlocked'], ['plague2', 'Festering', 'While 25+ minions touch him he loses 1.5% health a second'], ['plague3', 'Volatile', 'Bloaters spawn twice as often and burst for double'], ['plague4', 'Blight', 'The hero can no longer regenerate health']]},
-  {k:'bone', n:'Bone', col:'#e8dcc4', ang:Math.PI * 5 / 6,
-    minors:[['Calcified', '+15% minion health', {hp:.15}], ['Bone dais', '+20% throne health', {throne:.2}], ['Barbed marrow', '+12% minion damage', {dmg:.12}], ['Ossuary walls', '+25% throne health', {throne:.25}]],
-    notes:[['bone1', 'Pact of bone', 'Every run starts with bone archers unlocked'], ['bone2', 'Ossuary wards', 'Double throne health in a last stand; his seals fade 30% sooner'], ['bone3', 'Marrow pikes', 'Archers deal triple damage and shoot 2 further'], ['bone4', 'Bone colossus', 'Every 40s a colossus rises: 40× health, 10× damage']]},
+  {k:'swarm', n:'Swarm', col:'#a37bff', ang:-Math.PI / 2, stats:['rate','dmg','spd','rate','cd','dmg'],
+    notes:[['swarm1','Teeming','Portals spawn 50% more; ghouls and imps move 20% faster'], ['swarm2','Hive start','Every run starts with Pact of imps and Summoning chant lv 10'], ['swarm5','Brood mother','Frenzied gate lasts twice as long'],
+           ['swarm3','Overrun','Encirclement slows him twice as hard and breaks his sealing'], ['swarm6','Wild hunt','Imps and hellhounds deal 50% more damage'], ['swarm7',"Legion's call",'Every run starts with Legion lv 3'],
+           ['swarm4','Endless tide','Each minion he kills has a 15% chance to rise again as a ghoul']]},
+  {k:'plague', n:'Plague', col:'#c6d14a', ang:Math.PI / 6, stats:['soul','dmg','hp','soul','cd','dmg'],
+    notes:[['plague1','Pact of rot','Every run starts with bloaters unlocked'], ['plague2','Festering','While 25+ minions touch him he loses 1.5% health a second'], ['plague6','Carrion feast','Soul feast lasts twice as long'],
+           ['plague3','Volatile','Bloaters spawn twice as often and burst for double'], ['plague5','Contagion','Every 100 corpses on the ground drain 0.2% of his health a second'], ['plague7','Pact of the veil','Every run starts with wraiths unlocked'],
+           ['plague4','Blight','The hero can no longer regenerate health']]},
+  {k:'bone', n:'Bone', col:'#e8dcc4', ang:Math.PI * 5 / 6, stats:['hp','throne','dmg','hp','throne','cd'],
+    notes:[['bone1','Pact of bone','Every run starts with bone archers unlocked'], ['bone2','Ossuary wards','Double throne health in a last stand; his seals fade 30% sooner'], ['bone5','Grave guard','Summon in a last stand raises twice as many'],
+           ['bone3','Marrow pikes','Archers deal triple damage and shoot 2 further'], ['bone6','Pact of brutes','Every run starts with brutes unlocked'], ['bone7','Unyielding','Bloodrage no longer makes your minions fragile'],
+           ['bone4','Bone colossus','Every 40s a colossus rises: 40× health, 10× damage']]},
 ];
-const BRIDGES = [['Carrion tide', '+8% spawn rate and +8% souls', {rate:.08, soul:.08}], ['Rotbone', '+10% minion damage and health', {dmg:.1, hp:.1}], ['Black litany', '12% shorter skill cooldowns', {cd:.12}]];
+const STAT = {
+  rate:{v:.05, t:'spawn rate', n:['Teeming gates','Brood pits','Spawning pools','Open graves','Restless dead']},
+  dmg:{v:.06, t:'minion damage', n:['Pack hunters','Barbed claws','Septic bite','Marrow edge','Cruel fangs']},
+  hp:{v:.06, t:'minion health', n:['Calcified','Bloated flesh','Thick hide','Grave skin','Iron ribs']},
+  soul:{v:.06, t:'souls', n:['Grave tithe','Soul rot','Carrion toll','Harvest moon','Black coin']},
+  spd:{v:.03, t:'minion speed', n:['Quick feet','Hunting howl','Fleet hunger']},
+  throne:{v:.1, t:'throne health', n:['Bone dais','Ossuary walls','Black altar','Crypt stones']},
+  cd:{v:.03, t:'shorter skill cooldowns', n:['Black litany','Dark chant','Night vigil']},
+};
+const statText = (k, v) => `+${Math.round(v * 100)}% ${STAT[k].t}`;
 const NODES = {}, EDGES = [], U = 92;
 const addN = (id, o) => (NODES[id] = {id, links:[], ...o});
 const link = (a, b) => { NODES[a].links.push(b); NODES[b].links.push(a); EDGES.push([a, b]); };
 const at = (a, r) => ({x:Math.cos(a) * r * U, y:Math.sin(a) * r * U});
 addN('root', {n:'The Dark Lord', d:'Your throne. Every path grows from here.', type:'root', cost:0, col:'#b48cff', ...at(0, 0)});
-BR.forEach((b, bi) => {
-  const A = b.ang, m = b.minors, nt = b.notes, id = k => `${b.k}-${k}`, M = (k, i, a, r) => addN(id(k), {n:m[i][0], d:m[i][1], mod:m[i][2], type:'minor', cost:1, col:b.col, br:b.n, ...at(a, r)});
-  const N = (i, a, r, type) => addN(nt[i][0], {n:nt[i][1], d:nt[i][2], type, cost:type === 'key' ? 3 : 2, col:b.col, br:b.n, ...at(a, r)});
-  M('a', 0, A, 1.35); link('root', id('a'));
-  N(0, A, 2.45, 'note'); link(id('a'), nt[0][0]);
-  M('b', 1, A - .33, 3.45); M('c', 2, A + .33, 3.45); link(nt[0][0], id('b')); link(nt[0][0], id('c'));
-  N(1, A - .4, 4.55, 'note'); N(2, A + .4, 4.55, 'note'); link(id('b'), nt[1][0]); link(id('c'), nt[2][0]);
-  M('d', 3, A, 5.35); link(nt[1][0], id('d')); link(nt[2][0], id('d'));
-  N(3, A, 6.5, 'key'); link(id('d'), nt[3][0]);
+const RING = [0, 1.4, 2.4, 3.4, 4.4, 5.4, 6.4, 7.4, 8.4], NOTE_AT = {'0,3':0, '-1,4':1, '1,4':2, '0,6':3, '-1,7':4, '1,7':5, '0,8':6};
+BR.forEach(b => {
+  const used = {}, gid = (l, r) => { const k = NOTE_AT[`${l},${r}`]; return k !== undefined ? b.notes[k][0] : `${b.k}${l}_${r}`; };
+  let si = 0;
+  for (let r = 1; r <= 8; r++) for (const l of r === 1 ? [0] : [-1, 0, 1]) {
+    const a = b.ang + l * .4, nk = NOTE_AT[`${l},${r}`];
+    if (nk !== undefined) { const nt = b.notes[nk]; addN(nt[0], {n:nt[1], d:nt[2], type:nk === 6 ? 'key' : 'note', cost:1, col:b.col, br:b.n, ...at(a, RING[r])}); }
+    else {
+      const st = b.stats[si++ % b.stats.length], S0 = STAT[st]; used[st] = (used[st] || 0) + 1;
+      addN(gid(l, r), {n:S0.n[(used[st] - 1) % S0.n.length], d:statText(st, S0.v), mod:{[st]:S0.v}, type:'minor', cost:1, col:b.col, br:b.n, ...at(a, RING[r])});
+    }
+    if (r === 1) link('root', gid(0, 1));
+    else if (r === 2) link(gid(0, 1), gid(l, 2));
+    else link(gid(l, r - 1), gid(l, r));
+  }
+  for (const r of [3, 5, 7]) { link(gid(-1, r), gid(0, r)); link(gid(0, r), gid(1, r)); }
 });
+const BRIDGES = [
+  [['Carrion tide', {rate:.05, soul:.05}], ['Plague wind', {spd:.04, cd:.04}]],
+  [['Rotbone', {dmg:.06, hp:.06}], ['Tomb rot', {soul:.06, throne:.1}]],
+  [['Bone choir', {hp:.06, rate:.05}], ['Black litany', {cd:.05, dmg:.06}]],
+];
 BR.forEach((b, bi) => {
-  const nb = BR[(bi + 1) % 3], br = BRIDGES[bi], id = `bridge-${bi}`;
-  addN(id, {n:br[0], d:br[1], mod:br[2], type:'minor', cost:1, col:'#ff8a5a', br:'Crossroad', ...at(b.ang + Math.PI / 3, 3.75)});
-  link(`${b.k}-c`, id); link(id, `${nb.k}-b`);
+  const nb = BR[(bi + 1) % 3];
+  [4, 7].forEach((r, j) => {
+    const [n, mod] = BRIDGES[bi][j], id = `bridge${bi}_${r}`;
+    addN(id, {n, d:Object.entries(mod).map(([k, v]) => statText(k, v)).join(' and '), mod, type:'minor', cost:1, col:'#ff8a5a', br:'Crossroad', ...at(b.ang + Math.PI / 3, RING[r] - .2)});
+    link(`${b.k}1_${r}` in NODES ? `${b.k}1_${r}` : Object.keys(NOTE_AT).includes(`1,${r}`) ? b.notes[NOTE_AT[`1,${r}`]][0] : `${b.k}1_${r}`, id);
+    link(id, `${nb.k}-1_${r}` in NODES ? `${nb.k}-1_${r}` : nb.notes[NOTE_AT[`-1,${r}`]][0]);
+  });
 });
 const owned = id => id === 'root' || tal(id);
 const availNode = id => !owned(id) && NODES[id] && NODES[id].links.some(owned);
@@ -372,25 +414,30 @@ const maxed = u => u.max !== undefined && S.up[u.id] >= u.max;
 const placeCost = () => Math.ceil(150 * Math.pow(3, S.placed.length));
 const sealTime = () => 35 * (tal('bone2') ? .7 : 1);
 
-const dreadM = () => 1 + .1 * S.dreadTotal;
-const legion = () => Math.pow(3, S.up.legion);
-const dmgM = () => Math.pow(1.3, S.up.claws) * dreadM() * (1 + tm('dmg'));
-const hpM = () => Math.pow(1.35, S.up.hide) * (1 + tm('hp'));
-const spdM = () => (1 + .1 * S.up.haste) * (1 + tm('spd'));
-const soulM = () => Math.pow(1.25, S.up.harvest) * (1 + tm('soul'));
-const rate = () => 1.5 * Math.pow(1.25, S.up.rate) * (tal('swarm1') ? 1.5 : 1) * (1 + tm('rate'));
+const ms = (lv, per) => (1 + per * lv) * Math.pow(2, Math.floor(lv / 25));   // linear growth with ×2 milestones
+const cu = id => (S.cu && S.cu[id]) || 0;
+const dreadM = () => 1 + .05 * S.dreadTotal;
+const legion = () => (1 + S.up.legion) * Math.pow(2, Math.floor(S.up.legion / 10));
+const dmgM = () => ms(S.up.claws, .1) * dreadM() * (1 + tm('dmg'));
+const hpM = () => ms(S.up.hide, .12) * (1 + tm('hp'));
+const spdM = () => (1 + .03 * S.up.haste) * (1 + tm('spd'));
+const soulM = () => ms(S.up.harvest, .1) * (1 + tm('soul')) * Math.pow(1.5, cu('iron'));
+const rate = () => 1.5 * ms(S.up.rate, .1) * (tal('swarm1') ? 1.5 : 1) * (1 + tm('rate'));
 const hero = L => {   // a fixed schedule: hero N is the same strength whatever your horde looks like
   const c = S.champ ? 1 : 0;
   return {
-    max: 80 * Math.pow(1.55, L - 1) * (has('jugg') ? 1.6 : 1) * (c ? 4 : 1), atk: 4 * Math.pow(1.4, L - 1) * (c ? 1.6 : 1),
-    swing: Math.max(.45, 1.1 - .02 * L), rad: Math.min(7, 2.6 + .12 * L) * (c ? 1.25 : 1),
-    spd: Math.min(5.8, 3.2 + .08 * L) * (has('fleet') ? 1.25 : has('jugg') ? .85 : 1), bounty: 50 * Math.pow(1.22, L - 1) * (c ? 5 : 1)
+    max: 80 * Math.pow(1.15, L - 1) * (has('jugg') ? 1.6 : 1) * (c ? 2.5 * (1 - .2 * cu('thorns')) : 1), atk: 4 * Math.pow(1.11, L - 1) * (c ? 1.6 : 1),
+    swing: Math.max(.45, 1.1 - .006 * L), rad: Math.min(7, 2.6 + .04 * L) * (c ? 1.25 : 1),
+    spd: Math.min(5.8, 3.2 + .025 * L) * (has('fleet') ? 1.25 : has('jugg') ? .85 : 1), bounty: 25 * Math.pow(1.115, L - 1) * (c ? 5 : 1)
   };
 };
 function applyStartTalents(){
-  if (tal('swarm2')) { S.up.imps = 1; S.up.rate = Math.max(S.up.rate, 5); }
+  if (tal('swarm2')) { S.up.imps = 1; S.up.rate = Math.max(S.up.rate, 10); }
+  if (tal('swarm7')) S.up.legion = Math.max(S.up.legion, 3);
   if (tal('plague1')) S.up.bloaters = 1;
+  if (tal('plague7')) S.up.wraiths = 1;
   if (tal('bone1')) S.up.archers = 1;
+  if (tal('bone6')) S.up.brutes = 1;
 }
 
 const SK = [
@@ -731,7 +778,7 @@ let lastStand = false, throneMax = 1, throneHp = 1, summonCd = 0, over = false, 
 const gain = v => { v *= (SK[2].t > 0 ? 3 : 1) * dreadM(); S.souls += v; earnedSec += v; };
 
 function heroAttack(rad, dmg, only){
-  const r2 = rad * rad, k = SK[1].t > 0 ? 3 : 1, st = hero(S.heroLv), L = legion(); let kills = 0; const rise = [];
+  const r2 = rad * rad, k = SK[1].t > 0 && !tal('bone7') ? 3 : 1, st = hero(S.heroLv), L = legion(); let kills = 0; const rise = [];
   for (const p of pools) {
     if (only && !only.includes(p.T.k)) continue;
     const m = dmg * k * (has('slayer') && (p.T.k === 'brute' || p.T.k === 'bloater') ? 4 : 1);
@@ -743,7 +790,7 @@ function heroAttack(rad, dmg, only){
     }
   }
   for (let i = 0; i < rise.length; i += 2) spawn(pools[0], rise[i], rise[i+1], .4);
-  if (has('vamp') && kills) H.hp = Math.min(st.max, H.hp + kills * st.max * .004);
+  if (has('vamp') && kills) H.hp = Math.min(st.max, H.hp + Math.min(kills, 40) * st.max * .003);   // capped so a sea of bodies can't make him immortal
 }
 function heroDies(){
   const st = hero(S.heroLv);
@@ -762,10 +809,10 @@ function heroDies(){
 }
 function conquer(){
   const old = realmName(); S.realm = (S.realm || 1) + 1; S.realmMax = Math.max(S.realmMax || 1, S.realm);
-  S.dread += 3; S.dreadTotal += 3; S.conq = (S.conq || 0) + 1;
+  const cd3 = Math.max(1, Math.round(1 + .5 * cu('tithe'))); S.dread += cd3; S.dreadTotal += cd3; S.conq = (S.conq || 0) + 1;
   const T = TYPES.find(t => t.realm === S.realm);
-  log(`${old} is conquered! +3 Dread${T ? `. ${T.n}s join your horde` : ''}`);
-  setTimeout(() => { applyRealm(); flash('rgba(255,255,255,.85)'); addShake(1); SND.chime(); SND.rise(); banner('Realm conquered', `Onward to ${realmName()}${T ? ` · ${T.n}s join you` : ''} · +3 Dread`); }, 1400);
+  log(`${old} is conquered! +${cd3} Dread${T ? `. ${T.n}s join your horde` : ''}`);
+  setTimeout(() => { applyRealm(); flash('rgba(255,255,255,.85)'); addShake(1); SND.chime(); SND.rise(); banner('Realm conquered', `Onward to ${realmName()}${T ? ` · ${T.n}s join you` : ''} · +${cd3} Dread`); }, 1400);
 }
 function heroRises(){
   const prev = S.trait, pool = TRAITS.filter(x => x.id !== prev);
@@ -785,25 +832,25 @@ function startLastStand(){
   playFx(wardFx, 0, 0, WARD, .6); addShake(.9); SND.horn(); flash('rgba(255,60,40,.55)'); $('vign').classList.add('on'); banner('Last stand', MOB ? 'Tap Summon to defend your throne' : 'Mash Space to summon at your throne', 'red');
   log(`Every portal is sealed. Your wards fall! ${MOB ? 'Tap Summon' : 'Summon with Space'}`);
 }
-const dreadFor = () => Math.max(1, S.heroLv - 1);
+const dreadFor = () => Math.max(1, Math.floor(2 * Math.sqrt(Math.max(0, S.heroLv - 1)) * (1 + .5 * cu('tithe'))));   // gentle: level 25 gives 9, level 100 gives 19
 function defeat(abdicate){
   over = true; lastStand = false; addShake(1.6); SND.fail(); flash('rgba(255,40,30,.8)'); shatter(); crystal.visible = false; banner(abdicate ? 'You abandon the throne' : 'Your throne falls', '', 'red');
   $('oTitle').textContent = abdicate ? 'You abandon the throne' : 'Your throne is broken';
   const gainD = dreadFor();
   S.dread += gainD; S.dreadTotal += gainD; S.runs++; save();
   $('oText').innerHTML = `${abdicate ? 'You walked away' : `<b>${heroName()}</b> shattered it`} in <b>${realmName()}</b> after slaying <b>${S.slain}</b> hero${S.slain === 1 ? '' : 'es'}${S.conq ? ` and conquering <b>${S.conq}</b> realm${S.conq === 1 ? '' : 's'}` : ''}.`;
-  $('oDread').innerHTML = `You gain <b>${gainD} Dread</b> to spend on the Dark Lord tree. Every Dread ever earned also gives +10% souls and damage.`;
+  $('oDread').innerHTML = `You gain <b>${gainD} Dread</b> to spend on the Dark Lord tree. Every Dread ever earned also gives +5% souls and damage.`;
   setTimeout(() => { $('over').classList.add('on'); $('oBtn').focus(); }, 1700);
 }
 function newRun(keepMeta){
-  const meta = keepMeta ? {dread:S.dread, dreadTotal:S.dreadTotal, tal:S.tal, runs:S.runs, best:S.best, realmMax:S.realmMax} : {};
-  S = {...fresh(), ...meta}; applyStartTalents(); save();
+  const meta = keepMeta === 'king' ? {crowns:S.crowns, kingdoms:S.kingdoms, cu:S.cu, steward:S.steward, runs:S.runs, best:S.best} : keepMeta ? {dread:S.dread, dreadTotal:S.dreadTotal, tal:S.tal, runs:S.runs, best:S.best, realmMax:S.realmMax, crowns:S.crowns, kingdoms:S.kingdoms, cu:S.cu, steward:S.steward} : {};
+  S = {...fresh(), ...meta}; if (cu('chest')) S.souls = Math.pow(10, 2 + cu('chest')); applyStartTalents(); save();
   for (const p of pools) p.n = 0; cCount = 0; wN = 0;
   while (portals.length > 4) scene.remove(portals.pop().g);
   for (const p of portals) { p.sealed = 0; p.frenzy = 0; p.acc = 0; }
   for (const k of SK) { k.t = 0; k.c = 0; }
   lastStand = false; over = false; colT = 40; H = newHero(); spawnAt(); heroG.visible = true; crystal.visible = true; shards.forEach(sh => sh.m.visible = false); $('vign').classList.remove('on'); recomputeMods();
-  $('log').innerHTML = ''; $('over').classList.remove('on'); setMode(null); buildTal();
+  $('log').innerHTML = ''; $('over').classList.remove('on'); setMode(null); buildTal(); buildUps(); buildKing();
   heroG.scale.setScalar(1); goldM.color.setHex(0xffd36a); applyRealm();
   log(`${heroName(1)} enters ${realmName()}.${S.tal.length ? ` ${S.tal.length} talents carry over.` : ''}`);
 }
@@ -814,22 +861,32 @@ $('oTal').addEventListener('click', () => { newRun(true); openTree(); });
 function buildUps(){
   const place = `<h2>Portals</h2><button class="up" id="u-place"><span class="n">Raise a portal <span class="lv" id="l-place"></span></span><span class="c" id="c-place"></span><span class="d">${MOB ? 'Tap' : 'Click'} the arena to open a new gate. More gates means more for him to seal.</span></button>`;
   const spoils = `<h2>Realm spoils</h2>` + TYPES.filter(T => T.realm).map(T => { const R = REALMS[T.realm - 2]; return `<div class="up own" style="cursor:default"><span class="n"><i style="background:${hex(T.col)}"></i>${T.n}s</span><span class="c">${(S.realmMax || 1) >= T.realm ? 'Unlocked' : 'Locked'}</span><span class="d">${(S.realmMax || 1) >= T.realm ? 'Fight for you in every run.' : `Conquer ${R.n} by slaying ${R.champ.split(',')[0]}.`}</span></div>`; }).join('');
-  $('ups').innerHTML = place + UP.map(u => (u.g0 ? `<h2>${u.g0}</h2>` : '') +
+  const amt = `<div class="amt" role="group" aria-label="Buy amount"><span>Buy</span>${[1, 10, 'max'].map(v => `<button data-amt="${v}" aria-pressed="${buyAmt === v}">${v === 'max' ? 'Max' : '×' + v}</button>`).join('')}${cu('steward') ? `<button id="stewardT" aria-pressed="${!!S.steward}">Steward ${S.steward ? 'on' : 'off'}</button>` : ''}</div>`;
+  $('ups').innerHTML = amt + place + UP.map(u => (u.g0 ? `<h2>${u.g0}</h2>` : '') +
     `<button class="up" id="u-${u.id}" data-id="${u.id}"><span class="n">${u.t !== undefined ? `<i style="background:${hex(TYPES[u.t].col)}"></i>` : ''}${u.n} <span class="lv" id="l-${u.id}"></span></span><span class="c" id="c-${u.id}"></span><span class="d">${u.d}</span></button>`).join('') + spoils;
 }
 function buildTal(){
   const keys = S.tal.filter(id => NODES[id] && NODES[id].type !== 'minor').map(id => NODES[id].n);
-  $('tal').innerHTML = `<p class="note">Lose a run to earn Dread: one per hero level you beat. Spend it on a branching passive tree of Swarm, Plague and Bone, with crossroads between them.</p>
+  $('tal').innerHTML = `<p class="note">Lose or end a run to earn Dread, more the further the hero got. Spend it on a branching passive tree of Swarm, Plague and Bone, with crossroads between them. Every node costs 1 Dread.</p>
     <button class="btn" id="openTree" style="width:100%;margin-top:12px">Open the Dark Lord tree${S.dread ? ` · ${S.dread} Dread` : ''}</button>
     <p class="note">${S.tal.length ? `${S.tal.length} nodes allocated${keys.length ? `. Notables: ${keys.join(', ')}` : ''}.` : 'Nothing allocated yet.'}</p>
     <p class="note">Stuck against a hero you can't beat? Walk away and take your Dread now.</p><button class="btn alt" id="abdicate" style="width:100%;margin-top:8px">End this run for ${dreadFor()} Dread</button>`;
+}
+let buyAmt = 1;
+function plan(u){   // how many levels the current buy amount gets you, and for how much
+  const lv = S.up[u.id], room = u.max !== undefined ? u.max - lv : 1e9;
+  if (room <= 0) return {n:0, c:0};
+  const want = Math.min(buyAmt === 'max' ? 1e9 : buyAmt, room, 1000); let n = 0, c = 0;
+  while (n < want) { const step = Math.ceil(u.b * Math.pow(u.g, lv + n)); if (buyAmt === 'max' && c + step > S.souls) break; c += step; n++; }
+  if (n === 0) { n = 1; c = Math.ceil(u.b * Math.pow(u.g, lv)); }
+  return {n, c};
 }
 let anyAfford = false;
 function refreshUps(){
   anyAfford = false;
   for (const u of UP) {
-    const b = $('u-' + u.id), m = maxed(u), c = cost(u), ok = !m && S.souls >= c;
-    $('c-' + u.id).textContent = m ? 'Done' : fmt(c);
+    const b = $('u-' + u.id), m = maxed(u), P = plan(u), ok = !m && S.souls >= P.c;
+    $('c-' + u.id).textContent = m ? 'Done' : fmt(P.c) + (P.n > 1 ? ` ×${P.n}` : '');
     $('l-' + u.id).textContent = u.max === 1 ? '' : (S.up[u.id] ? `lv ${S.up[u.id]}` : '');
     b.disabled = !ok; b.classList.toggle('ok', ok); anyAfford ||= ok;
   }
@@ -840,14 +897,47 @@ function refreshUps(){
 }
 buildUps(); buildTal();
 $('ups').addEventListener('click', e => {
+  const am = e.target.closest('[data-amt]');
+  if (am) { buyAmt = am.dataset.amt === 'max' ? 'max' : +am.dataset.amt; document.querySelectorAll('[data-amt]').forEach(x => x.setAttribute('aria-pressed', x === am)); refreshUps(); return; }
+  if (e.target.closest('#stewardT')) { S.steward = !S.steward; buildUps(); refreshUps(); save(); return; }
   const b = e.target.closest('.up'); if (!b || over) return;
   if (b.id === 'u-place') { setMode(mode === 'place' ? null : 'place'); if (MOB && mode) openSheet(false); return; }
   const u = UP.find(x => x.id === b.dataset.id); if (!u || maxed(u)) return;
-  const c = cost(u); if (S.souls < c) return;
-  S.souls -= c; S.up[u.id]++; SND.buy();
+  const P = plan(u); if (S.souls < P.c) return;
+  S.souls -= P.c; S.up[u.id] += P.n; SND.buy();
   if (u.id === 'legion') log(`Legion ${S.up.legion}: every body now holds ${fmt(legion())} minions`);
   if (u.t !== undefined) log(`${TYPES[u.t].n}s answer your call`);
   save(); refreshUps();
+});
+const CROWN = [
+  {id:'iron',    n:'Iron crown',      d:'×1.5 souls from everything, per level', max:10, c:l => l + 1},
+  {id:'tithe',   n:'Dread tithe',     d:'+50% Dread from every run and conquest, per level', max:5, c:l => 2 + 2 * l},
+  {id:'steward', n:'The steward',     d:'Buys your cheapest upgrade for you, every second', max:1, c:() => 3},
+  {id:'night',   n:'The long night',  d:'Offline progress: +4 hours cap and +25% efficiency, per level', max:3, c:l => 2 + 2 * l},
+  {id:'chest',   n:'War chest',       d:'Start every run with 1K souls, ×10 per level', max:4, c:l => 2 + 2 * l},
+  {id:'thorns',  n:'Crown of thorns', d:'Champions have 20% less health, per level', max:3, c:l => 3 + 3 * l},
+];
+const KREQ = 15, crownsFor = () => Math.floor(Math.pow(Math.max(0, (S.realmMax || 1) - 12), 1.5));   // realm 15 gives 5
+let claimArm = false;
+function buildKing(){
+  const can = (S.realmMax || 1) >= KREQ;
+  $('king').innerHTML = `<p class="note">Conquer whole kingdoms for Crowns. Claiming a kingdom wipes your runs, Dread, tree and realms, but Crowns and Crown upgrades stay forever.</p>
+    <div class="kstat"><div><b>${S.crowns}</b>Crowns</div><div><b>${S.kingdoms}</b>kingdoms claimed</div><div><b>${S.realmMax || 1}</b>furthest realm</div></div>
+    <button class="btn" id="claim" style="width:100%;margin-top:12px" ${can ? '' : 'disabled'}>${can ? `Claim the kingdom for ${crownsFor()} Crowns` : `Reach realm ${KREQ} to claim a kingdom (furthest so far: ${S.realmMax || 1})`}</button>
+    <p class="note">Crowns grow with the furthest realm you reach: realm 15 gives 5, realm 18 gives 14, realm 21 gives 27.</p>
+    <h2>Crown upgrades</h2>` + CROWN.map(c => { const l = cu(c.id), mx = l >= c.max, cost = c.c(l);
+      return `<button class="up${mx ? ' own' : ''}" data-crown="${c.id}" ${mx || S.crowns < cost ? 'disabled' : ''}><span class="n">${c.n} <span class="lv">${l ? `lv ${l}/${c.max}` : ''}</span></span><span class="c">${mx ? 'Max' : `${cost} Crown${cost === 1 ? '' : 's'}`}</span><span class="d">${c.d}</span></button>`; }).join('') +
+    `<p class="note">While you're away you earn ${Math.round((.5 + .25 * cu('night')) * 100)}% of your souls per second, for up to ${8 + 4 * cu('night')} hours.</p>`;
+}
+$('king').addEventListener('click', e => {
+  const cb = e.target.closest('[data-crown]');
+  if (cb) { const c = CROWN.find(x => x.id === cb.dataset.crown), l = cu(c.id), cost = c.c(l); if (l >= c.max || S.crowns < cost) { SND.deny(); return; }
+    S.crowns -= cost; S.cu[c.id] = l + 1; SND.chime(); log(`Crown upgrade: ${c.n}`); save(); buildKing(); buildUps(); refreshUps(); return; }
+  const cl = e.target.closest('#claim'); if (!cl || over || (S.realmMax || 1) < KREQ) return;
+  if (!claimArm) { claimArm = true; cl.textContent = `Sure? This wipes Dread, tree and realms for ${crownsFor()} Crowns`; setTimeout(() => { claimArm = false; buildKing(); }, 3500); return; }
+  claimArm = false; const g = crownsFor(); S.crowns += g; S.kingdoms++;
+  newRun('king'); openSheet(false); flash('rgba(255,220,120,.9)'); addShake(1.2); SND.rise(); SND.chime();
+  banner('Kingdom claimed', `+${g} Crowns · a new kingdom awaits`); log(`You claim the kingdom: +${g} Crowns`);
 });
 let abArm = false;
 $('tal').addEventListener('click', e => {
@@ -857,10 +947,10 @@ $('tal').addEventListener('click', e => {
   abArm = false; openSheet(false); defeat(true);
 });
 function showTab(w){
-  $('tabH').setAttribute('aria-selected', w === 'ups'); $('tabD').setAttribute('aria-selected', w === 'tal');
-  $('ups').hidden = w !== 'ups'; $('tal').hidden = w !== 'tal';
+  for (const [t, pn] of [['tabH', 'ups'], ['tabD', 'tal'], ['tabK', 'king']]) { $(t).setAttribute('aria-selected', w === pn); $(pn).hidden = w !== pn; }
+  if (w === 'king') buildKing();
 }
-$('tabH').addEventListener('click', () => showTab('ups')); $('tabD').addEventListener('click', () => showTab('tal'));
+$('tabH').addEventListener('click', () => showTab('ups')); $('tabD').addEventListener('click', () => showTab('tal')); $('tabK').addEventListener('click', () => showTab('king'));
 function openSheet(on){ const was = $('side').classList.contains('open'); $('side').classList.toggle('open', on); if (was !== on) (on ? SND.open : SND.close)(); }
 $('openSheet').addEventListener('click', () => openSheet(!$('side').classList.contains('open')));
 $('closeSheet').addEventListener('click', () => openSheet(false));
@@ -870,9 +960,9 @@ $('closeSheet').addEventListener('click', () => openSheet(false));
 const svg = $('trSvg'), vb = {x:-700, y:-700, w:1400, h:1400}; let trSel = null;
 const setVB = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
 function fitTree(){
-  const r = svg.getBoundingClientRect(), asp = r.width / Math.max(1, r.height), base = 1520;
+  const r = svg.getBoundingClientRect(), asp = r.width / Math.max(1, r.height), base = asp < 1 ? 1550 : 2300;
   if (asp > 1) { vb.h = base; vb.w = base * asp; } else { vb.w = base; vb.h = base / asp; }
-  vb.x = -vb.w / 2; vb.y = -vb.h / 2 - 20 + (asp < 1 ? 60 : 0); setVB();
+  vb.x = -vb.w / 2; vb.y = -vb.h / 2 - 60 + (asp < 1 ? 80 : 0); setVB();
 }
 const NR = {root:38, minor:16, note:27, key:36};
 function drawTree(){
@@ -892,9 +982,9 @@ function drawTree(){
     const hl = trSel === nd.id ? `<circle class="hl" r="${r + 20}"/>` : '';
     return `<g class="nd ${st}${trSel === nd.id ? ' sel' : ''}" data-id="${nd.id}" transform="translate(${nd.x.toFixed(1)} ${nd.y.toFixed(1)})"><circle r="${Math.max(r + 14, 42)}" fill="transparent"/>${glow}${extra}${shape}${hl}${label}</g>`;
   }).join('');
-  const bl = BR.map(b => { const p = at(b.ang, b.ang < 0 ? 7.7 : 8.6); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" fill="${b.col}" style="font:600 46px 'Grenze Gotisch',Georgia,serif;opacity:.85">${b.n}</text>`; }).join('');
+  const bl = BR.map(b => { const p = at(b.ang, b.ang < 0 ? 9.4 : 10); return `<text x="${p.x}" y="${p.y}" text-anchor="middle" fill="${b.col}" style="font:600 46px 'Grenze Gotisch',Georgia,serif;opacity:.85">${b.n}</text>`; }).join('');
   svg.innerHTML = `<g>${bl}${e}${n}</g>`;
-  $('trP').innerHTML = `<b>${S.dread} Dread</b> to spend · ${S.tal.length} allocated · drag to pan, ${MOB ? 'pinch' : 'scroll'} to zoom`;
+  $('trP').innerHTML = `<b>${S.dread} Dread</b> to spend · ${S.tal.length} of ${Object.keys(NODES).length - 1} nodes · each node costs 1 · drag to pan, ${MOB ? 'pinch' : 'scroll'} to zoom`;
   showInfo();
 }
 function showInfo(){
@@ -903,6 +993,7 @@ function showInfo(){
   const own = owned(nd.id), av = availNode(nd.id);
   $('tiN').textContent = nd.n;
   $('tiC').textContent = nd.type === 'root' ? 'Start' : own ? 'Allocated' : `${nd.cost} Dread · ${nd.type === 'key' ? 'Keystone' : nd.type === 'note' ? 'Notable' : nd.br}`;
+  if (nd.type === 'root') { const tot = Object.entries(TM).map(([k, v]) => statText(k, v)).join(', '); $('tiD').textContent = tot ? `Your tree gives: ${tot}.` : nd.d; b.disabled = true; b.textContent = 'Start'; return; }
   $('tiD').textContent = nd.d;
   b.disabled = own || !av || S.dread < nd.cost;
   b.textContent = own ? 'Allocated' : !av ? 'Connect to it first' : S.dread < nd.cost ? `Need ${nd.cost} Dread` : `Allocate for ${nd.cost} Dread`;
@@ -949,6 +1040,7 @@ const DEV = [
   ['Portals', [['Seal all (last stand)', () => portals.forEach(p => p.sealed = sealTime())], ['Unseal all', () => portals.forEach(p => p.sealed = 0)]]],
   ['Horde', [['+500 minions', () => { for (let i = 0; i < 500; i++) { const a = Math.random() * 6.28, r = 6 + Math.random() * 12; spawn(pickType(), Math.cos(a) * r, Math.sin(a) * r); } }], ['Clear', () => pools.forEach(p => p.n = 0)], ['Unlock pacts', () => { for (const k of ['imps','archers','wraiths','bloaters','brutes']) S.up[k] = 1; }], ['Upgrades +5', () => { for (const k of ['rate','claws','hide','harvest']) S.up[k] += 5; }]]],
   ['Realm', [['Next hero is champion', () => { S.gen = Math.ceil(S.gen / 10) * 10 - 1; }], ['Conquer realm', () => { conquer(); buildUps(); }], ['Unlock realm minions', () => { S.realmMax = Math.max(S.realmMax || 1, 4); buildUps(); }]]],
+  ['Kingdom', [['Crowns +10', () => { S.crowns += 10; buildKing(); }], ['Simulate 1h away', () => offline(3600)], ['Realm max 15', () => { S.realmMax = Math.max(S.realmMax || 1, 15); buildKing(); }]]],
   ['Skills and run', [['Reset cooldowns', () => SK.forEach(k => k.c = 0)], ['God throne', () => godThrone = !godThrone, () => godThrone], ['Force defeat', () => { if (!over) defeat(); }]]],
 ];
 $('devBody').innerHTML = DEV.map(([g, bs], gi) => `<div class="g"><span>${g}</span>${bs.map((b, bi) => `<button data-g="${gi}" data-b="${bi}">${b[0]}</button>`).join('')}</div>`).join('');
@@ -971,13 +1063,13 @@ function useSkill(i){
   if (i === 3) { summon(); return; }
   const k = SK[i]; if (k.c > 0) return;
   if (k.id === 'frenzy') { setMode(mode === 'frenzy' ? null : 'frenzy'); return; }
-  k.t = k.dur; k.c = k.cd * (1 - tm('cd')); SND.cast(); addShake(.3);
+  k.t = k.dur * (k.id === 'feast' && tal('plague6') ? 2 : 1); k.c = k.cd * (1 - tm('cd')); SND.cast(); addShake(.3);
   log(k.id === 'rage' ? 'Bloodrage! The horde forgets fear, and armour' : 'Soul feast: every death pays triple');
 }
 function summon(){
   if (!lastStand || summonCd > 0) return;
   summonCd = .3; SND.summon(); addShake(.15);
-  for (let n = 0; n < 18; n++) { const a = Math.random() * 6.28; spawn(pickType(), Math.cos(a) * 2.6, Math.sin(a) * 2.6, .8); }
+  for (let n = 0; n < (tal('bone5') ? 36 : 18); n++) { const a = Math.random() * 6.28; spawn(pickType(), Math.cos(a) * 2.6, Math.sin(a) * 2.6, .8); }
   pop(0, 0, 4);
 }
 function setMode(m){
@@ -1024,7 +1116,7 @@ stage.addEventListener('pointerdown', e => {
     for (const p of portals) { const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < bd) { bd = d; best = p; } }
     if (!best) { log('Tap closer to a portal'); return; }
     const broke = best.sealed > 0;
-    best.frenzy = SK[0].dur; best.sealed = 0; SK[0].t = SK[0].dur; SK[0].c = SK[0].cd * (1 - tm('cd')); SND.cast(); addShake(.35);
+    const fd = SK[0].dur * (tal('swarm5') ? 2 : 1); best.frenzy = fd; best.sealed = 0; SK[0].t = fd; SK[0].c = SK[0].cd * (1 - tm('cd')); SND.cast(); addShake(.35);
     log(`Frenzy! ${cap1(best.name)} ${broke ? 'bursts its seal and ' : ''}pours out minions`); setMode(null);
   }
 });
@@ -1047,9 +1139,26 @@ $('reset').addEventListener('click', () => {
 let baseZoom = 1;
 function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); baseZoom = cam.aspect < .8 ? 1.55 : cam.aspect < 1.1 ? 1.25 : 1.12; }
 const ro = new ResizeObserver(resize); ro.observe(stage); resize();
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+function dur(sec){ const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m`; }
+function offline(sec){
+  const cap = (8 + 4 * cu('night')) * 3600, eff = .5 + .25 * cu('night'), tt = Math.min(cap, sec), g = tt * (S.spsSave || 0) * eff;
+  if (sec < 60 || g < 1) return;
+  S.souls += g; save();
+  $('awT').innerHTML = `Your horde kept harvesting for <b>${dur(tt)}</b>${sec > cap ? ` (the cap is ${dur(cap)})` : ''} at ${Math.round(eff * 100)}% strength.`;
+  $('awG').innerHTML = `+<b>${fmt(g)}</b> souls`;
+  $('away').classList.add('on'); SND.chime();
+}
+$('awBtn').addEventListener('click', () => $('away').classList.remove('on'));
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); hiddenAt = Date.now(); } else if (hiddenAt) { offline((Date.now() - hiddenAt) / 1000); hiddenAt = 0; } });
 
 /* ---------- loop ---------- */
+let stewT = 0;
+function stewardBuy(){
+  for (let k = 0; k < 6; k++) { let best = null, bc = Infinity;
+    for (const u of UP) { if (maxed(u)) continue; const c = cost(u); if (c <= S.souls && c < bc) { bc = c; best = u; } }
+    if (!best) break; S.souls -= bc; S.up[best.id]++; }
+}
 let last = performance.now(), t = 0, uiT = 0, saveT = 0, camX = 0, camZ = 0, zoomFx = 1;
 function frame(now){
   const real = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
@@ -1096,7 +1205,7 @@ function frame(now){
   for (const p of pools) {
     const T = p.T, spdBase = T.spd * sm * dt * ((T.k === 'ghoul' || T.k === 'imp') && tal('swarm1') ? 1.2 : 1), a = p.mesh.instanceMatrix.array;
     const range = T.range ? T.range + (tal('bone3') ? 2 : 0) : 0, crBase = range || (1.7 + T.ring), fly = !!T.fly;
-    const tdm = T.dmg * dk * (T.k === 'archer' && tal('bone3') ? 3 : 1), burst = T.burst ? T.burst * dm * L * (rage ? 2 : 1) * (tal('plague3') ? 2 : 1) * (has('fireproof') ? .1 : 1) : 0;
+    const tdm = T.dmg * dk * (T.k === 'archer' && tal('bone3') ? 3 : 1) * ((T.k === 'imp' || T.k === 'hound') && tal('swarm6') ? 1.5 : 1), burst = T.burst ? T.burst * dm * L * (rage ? 2 : 1) * (tal('plague3') ? 2 : 1) * (has('fireproof') ? .1 : 1) : 0;
     for (let i = p.n - 1; i >= 0; i--) {
       let x = p.x[i], z = p.z[i], tx, tz; const sz = p.sz[i], s = T.sc * sz, spd = spdBase / (sz > 1 ? 1.6 : 1);
       if (H.alive) { tx = H.x + Math.cos(p.a[i]) * (p.r[i] + (sz - 1) * .8); tz = H.z + Math.sin(p.a[i]) * (p.r[i] + (sz - 1) * .8); }
@@ -1126,6 +1235,7 @@ function frame(now){
   if (H.alive && !over) {
     if (H.shield > 0) dmg = 0;
     if (tal('plague2') && touch >= 25 && H.shield <= 0) dmg += st.max * .015 * dt;
+    if (tal('plague5') && H.shield <= 0) dmg += st.max * .002 * Math.min(10, cCount / 100) * dt;
     const regen = tal('plague4') ? 0 : st.max * .01 * dt;
     H.hp = Math.min(st.max, H.hp + regen - dmg); dmgSec += dmg; heroXp(xpReq(S.heroLv) * dt / 30);   // he levels roughly every 30s he survives
     if (dmg > st.max * .04) { H.hit = .15; addShake(.25); }
@@ -1226,8 +1336,10 @@ function frame(now){
   cam.position.set(camX + sx, 30 * Z, camZ + 20 * Z + sz); cam.lookAt(camX + sx * .6, 0, camZ - 1 + sz * .6);
   renderer.render(scene, cam);
 
+  if ((stewT += real) >= 1) { stewT = 0; if (cu('steward') && S.steward && !over) stewardBuy(); }
   if ((secT += real) >= 1) { sps = sps * .5 + earnedSec / secT * .5; dps = dps * .5 + dmgSec / secT * .5; earnedSec = 0; dmgSec = 0; secT = 0; }
   if ((uiT += real) >= .15) { uiT = 0; drawUI(st, L, status); }
+  spsNow = sps;
   if ((saveT += real) >= 10) { saveT = 0; save(); }
   requestAnimationFrame(frame);
 }
@@ -1239,6 +1351,7 @@ function drawUI(st, L, status){
   $('sSlain').textContent = fmt(S.slain); $('sLeg').textContent = '×' + fmt(L);
   $('sDread').textContent = S.dread; $('sDreadL').textContent = `unspent Dread · ${S.dreadTotal} earned`;
   $('tabDn').textContent = S.dread ? `· ${S.dread}` : '';
+  $('tabKn').textContent = S.crowns ? `· ${S.crowns}` : (S.realmMax || 1) >= KREQ ? '· !' : '';
   $('sBest').textContent = S.best;
   const left = 10 - ((S.gen - 1) % 10) - 1, rl = $('hRealm'); rl.classList.toggle('ch', !!S.champ);
   rl.innerHTML = `<b>${realmName()}</b><span>${S.champ ? 'Champion fight' : left === 0 ? 'Champion next' : `Champion in ${left} hero${left === 1 ? '' : 'es'}`}</span>`;
@@ -1284,6 +1397,8 @@ realm ${S.realm} (max ${S.realmMax}) · hero gen ${S.gen} lv ${S.heroLv}${S.cham
 mods ${Object.entries(TM).map(([k, v]) => k + ' +' + Math.round(v * 100) + '%').join(' · ') || 'none'}`;
 }
 recomputeMods(); applyStartTalents(); applyRealm();
+if (S.lastSeen) setTimeout(() => offline((Date.now() - S.lastSeen) / 1000), 600);
+if (migrated) setTimeout(() => log(`The Dark Lord tree was rebuilt: ${migrated} Dread refunded`), 800);
 if (S.champ) { heroG.scale.setScalar(1.6); goldM.color.setHex(0xff6a4a); }
 log(`${heroName(S.heroLv)} enters ${realmName()}. Level ${S.heroLv}.`);
 requestAnimationFrame(frame);
