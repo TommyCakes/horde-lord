@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Horde Lord</title>
-<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. Includes realms with champion bosses that change the arena colours and unlock new minions, a branching passive skill tree and dev controls. A reverse Vampire Survivors, horde idle roguelite.">
+<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. Includes realms with champion bosses that change the arena colours and unlock new minions, a branching passive skill tree and dev controls. The hero picks survivors-style weapons such as orbiting blades, holy water and lightning as he levels. A reverse Vampire Survivors, horde idle roguelite.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -33,6 +33,17 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .realm{font-size:13px;color:var(--muted);margin-bottom:2px;display:flex;justify-content:space-between;gap:8px}
 .realm b{color:var(--ward);font-weight:600}
 .realm.ch b{color:var(--fire)}
+.hero.champ{border-color:var(--fire);box-shadow:0 0 26px rgba(255,70,40,.45)}
+.hero.champ .bar{height:14px}
+.hero.champ .bar i{background:linear-gradient(90deg,#ff3b2a,#ffb347)}
+.hero.champ .nm span:first-child{color:#ffb4a6}
+.vign.champ{box-shadow:inset 0 0 220px rgba(120,0,0,.8)}
+.stage::before,.stage::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;z-index:4;transition:height .6s ease;pointer-events:none}
+.stage::before{top:0}.stage::after{bottom:0}
+.stage.lb::before,.stage.lb::after{height:11vh}
+.hud,.log,.skills,.tools{transition:opacity .5s}
+.stage.lb .hud,.stage.lb .log,.stage.lb .tools{opacity:0}
+.banner.champ b{font-size:clamp(44px,9vw,88px)}
 .nm{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 .nm span:last-child{color:var(--muted);white-space:nowrap}
 .bar{height:10px;border-radius:5px;background:#2a2033;margin-top:6px;overflow:hidden}
@@ -46,6 +57,18 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .trait{font-size:14px;margin-top:4px;color:#ff9a8a}
 .trait b{color:#ffb4a6}
 .hsk{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.hwep{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.hwep span{font-size:13px;border:1px solid rgba(143,216,255,.45);border-radius:6px;padding:0 7px;color:var(--ward);white-space:nowrap}
+.hwep span.p{border-color:rgba(201,162,255,.45);color:#c9a2ff}
+.pick{position:absolute;left:50%;bottom:calc(160px + var(--sb));transform:translateX(-50%);width:min(560px,calc(100% - 20px));pointer-events:none;opacity:0;transition:opacity .25s;z-index:3}
+.pick.on{opacity:1}
+.pick>b{display:block;text-align:center;font-size:15px;color:var(--gold);text-shadow:0 2px 6px #000;margin-bottom:5px}
+.pick #pickO{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pick #pickO div{background:rgba(15,11,22,.88);border:1px solid var(--line);border-radius:9px;padding:6px 8px;opacity:.55}
+.pick #pickO div.on{opacity:1;border-color:var(--gold);box-shadow:0 0 16px rgba(255,207,90,.4)}
+.pick #pickO b{display:block;font-size:15px;color:var(--ink)}
+.pick #pickO span{display:block;font-size:13px;color:var(--muted);line-height:1.25}
+@media(max-width:760px){.pick{bottom:calc(250px + var(--sb))}.pick #pickO span{display:none}}
 .hsk span{position:relative;overflow:hidden;font-size:13px;border:1px solid rgba(255,207,90,.35);border-radius:6px;padding:0 7px;color:var(--gold);white-space:nowrap}
 .hsk span i{position:absolute;left:0;bottom:0;height:2px;background:var(--gold);width:0}
 .hsk span.lock{color:var(--muted);border-color:var(--line);opacity:.6}
@@ -126,7 +149,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <div class="wrap">
 <main class="stage" id="stage">
   <div class="hud">
-    <div class="card hero">
+    <div class="card hero" id="hero">
       <div class="realm" id="hRealm"></div>
       <div class="nm"><span id="hName">Sir Aldric the Bright</span><span id="hLv">Level 1</span></div>
       <div class="bar"><i id="hBar"></i></div>
@@ -134,6 +157,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
       <div class="hp"><span id="hHp">80 / 80</span><span class="tag" id="hTag"></span></div>
       <div class="trait" id="hTrait"></div>
       <div class="hsk" id="hsk"></div>
+      <div class="hwep" id="hWep"></div>
     </div>
     <div class="card throne" id="throne">
       <div class="row"><div class="nm"><span id="tTitle">Your wards hold</span><span id="tSub"></span></div><div class="pips" id="pips"></div></div>
@@ -143,6 +167,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   </div>
   <div class="log" id="log"></div>
   <div class="mode" id="mode"></div>
+  <div class="pick" id="pick" aria-live="polite"><b>Level up! The hero chooses…</b><div id="pickO"></div></div>
   <div class="vign" id="vign"></div><div class="flash" id="flash"></div>
   <div class="banner" id="banner"><b id="bT"></b><span id="bS"></span></div>
   <div class="tools">
@@ -423,12 +448,25 @@ const hpM = () => ms(S.up.hide, .12) * (1 + tm('hp'));
 const spdM = () => (1 + .03 * S.up.haste) * (1 + tm('spd'));
 const soulM = () => ms(S.up.harvest, .1) * (1 + tm('soul')) * Math.pow(1.5, cu('iron'));
 const rate = () => 1.5 * ms(S.up.rate, .1) * (tal('swarm1') ? 1.5 : 1) * (1 + tm('rate'));
+const WEP = {
+  orbit:{n:'Spinning blades', d:'blades orbit him and cut through the crowd'},
+  pools:{n:'Holy water', d:'splashes burning pools around him'},
+  bolt:{n:'Smite', d:'calls lightning down on your minions'},
+  jav:{n:'Sun javelins', d:'throws piercing javelins through your lines'},
+  aura:{n:'Sacred aura', d:'a burning halo scorches anything close'},
+};
+const PAS = {
+  might:{n:'Might', d:'+15% damage'}, haste:{n:'Zeal', d:'weapons fire 8% faster'},
+  vigor:{n:'Vigor', d:'+10% health'}, swift:{n:'Swiftness', d:'+8% speed'},
+};
+let HW = {}, HPAS = {};   // the current hero's weapons and passives (level 1–5 each)
+let champEnraged = false, introT = 0, drumT = 0, cowerT = 0;   // champion fanfare state
 const hero = L => {   // a fixed schedule: hero N is the same strength whatever your horde looks like
   const c = S.champ ? 1 : 0;
   return {
-    max: 80 * Math.pow(1.15, L - 1) * (has('jugg') ? 1.6 : 1) * (c ? 2.5 * (1 - .2 * cu('thorns')) : 1), atk: 4 * Math.pow(1.11, L - 1) * (c ? 1.6 : 1),
-    swing: Math.max(.45, 1.1 - .006 * L), rad: Math.min(7, 2.6 + .04 * L) * (c ? 1.25 : 1),
-    spd: Math.min(5.8, 3.2 + .025 * L) * (has('fleet') ? 1.25 : has('jugg') ? .85 : 1), bounty: 25 * Math.pow(1.115, L - 1) * (c ? 5 : 1)
+    max: 80 * Math.pow(1.15, L - 1) * (1 + .1 * (HPAS.vigor || 0)) * (has('jugg') ? 1.6 : 1) * (c ? 2.5 * (1 - .2 * cu('thorns')) : 1), atk: 4 * Math.pow(1.11, L - 1) * (c ? 1.6 * (champEnraged ? 1.3 : 1) : 1) * (1 + .15 * (HPAS.might || 0)),
+    swing: Math.max(.45, 1.1 - .006 * L) * (c && champEnraged ? .7 : 1), rad: Math.min(7, 2.6 + .04 * L) * (c ? 1.25 : 1),
+    spd: Math.min(5.8, 3.2 + .025 * L) * (1 + .08 * (HPAS.swift || 0)) * (has('fleet') ? 1.25 : has('jugg') ? .85 : 1), bounty: 25 * Math.pow(1.115, L - 1) * (c ? 5 : 1)
   };
 };
 function applyStartTalents(){
@@ -456,7 +494,24 @@ function fmt(n){
   return (n < 100 ? n.toFixed(n < 10 ? 2 : 1) : Math.floor(n)) + SUF[i];
 }
 function roman(n){ const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; let s=''; for (const [v,r] of m) while(n>=v){s+=r;n-=v;} return s; }
-const heroName = () => S.champ ? REALMS[realmIx()].champ.split(',')[0] : (S.gen || 1) === 1 ? 'Sir Aldric the Bright' : `Sir Aldric ${roman(S.gen)}`;   // name by generation, level shown separately
+/* every hero gets a name; repeats earn a regnal number */
+const NAMED = ['Lord Baldwin', 'Armin van Hooterberg', 'Gwent Lam Men Ratan the Sixth', 'Sir Reginald Puddingham', 'Dame Petunia Fairweather', 'Bartholomew the Moderately Brave',
+  'Sir Cedric Wobblesworth', 'Lady Agatha Thistlewaite', 'Brother Ambrose of the Bell', 'Baron Humbert von Crumpet', 'Percival Gloomsbury', 'Ser Dunstan Two-Swords',
+  'Gareth the Probably Chosen', 'Sir Montgomery Fluffington', 'Countess Wilhelmina Strudel', 'Old Man Tobias', 'Sir Lancelot Notthatone', 'Elric Quickfoot', 'Sigrid Ironbrow',
+  'Prince Florian of Somewhere', 'Sir Basil Teacake', 'Hildegard the Unbothered', 'Squire Pip', 'Lord Ferdinand Mustardseed', 'Ottoline Vanderbrave', 'Sir Godfrey Clank'];
+const TITLES = ['Sir', 'Lord', 'Lady', 'Dame', 'Ser', 'Baron', 'Count', 'Brother', 'Sister', 'Prince', 'Squire'];
+const FIRSTS = ['Alaric', 'Bertram', 'Cuthbert', 'Edmund', 'Florian', 'Gideon', 'Hugo', 'Ignatius', 'Jasper', 'Leopold', 'Magnus', 'Oswin', 'Rupert', 'Tristan', 'Wendel',
+  'Agnes', 'Beatrix', 'Cordelia', 'Edwina', 'Gwendolyn', 'Isolde', 'Matilda', 'Rosalind', 'Ysolde'];
+const SURNAMES = ['Brightwater', 'Fairhammer', 'Goodmorrow', 'Highcastle', 'Lightfoot', 'Mumblethorpe', 'Pemberton', 'Snodgrass', 'Trumpington', 'Underhill-Smythe', 'Wafflesby', 'von Strudel', 'de Wobble'];
+const EPITHETS = ['the Bold', 'the Pure', 'the Mostly Valiant', 'the Unwashed', 'the Shiny', 'the Late', 'Who Means Well', 'the Twice-Blessed', 'of the Long Lunch', 'the Unkillable (allegedly)'];
+const pickOf = a => a[Math.floor(Math.random() * a.length)];
+function rollName(){
+  const r = Math.random();
+  const base = r < .45 ? pickOf(NAMED) : r < .8 ? `${pickOf(TITLES)} ${pickOf(FIRSTS)} ${pickOf(SURNAMES)}` : `${pickOf(FIRSTS)} ${pickOf(EPITHETS)}`;
+  S.names = S.names || {}; const n = (S.names[base] || 0) + 1; S.names[base] = n;
+  return n > 1 ? `${base} ${roman(n)}` : base;
+}
+const heroName = () => S.champ ? REALMS[realmIx()].champ.split(',')[0] : S.hname || 'Sir Aldric the Bright';
 const cap1 = s => s[0].toUpperCase() + s.slice(1);
 function log(t){ const el = document.createElement('div'); el.textContent = t; const L = $('log'); L.prepend(el); while (L.children.length > 5) L.lastChild.remove(); }
 
@@ -486,6 +541,10 @@ function noise(n, dur, freq, vol){
 const SND = {
   swing: () => sfx('swing', .3, n => noise(n, .14, 1600, .18)),
   nova:  () => sfx('nova', .5, n => { tone(n, 110, .8, 'sine', .5, .35); noise(n, .5, 400, .35); }),
+  drum:  () => sfx('drum', .12, n => { tone(n, 62, .35, 'sine', .5, .5); noise(n, .12, 120, .35); }),
+  roar:  () => sfx('roar', 1, n => { tone(n, 90, 1.4, 'sawtooth', .2, .55); tone(n, 135, 1.2, 'sawtooth', .12, .5); noise(n, 1.1, 300, .45); }),
+  zap:   () => sfx('zap', .15, n => { noise(n, .18, 3000, .25); tone(n, 1800, .12, 'square', .05, .3); }),
+  splash:() => sfx('splash', .3, n => noise(n, .35, 900, .2)),
   pop:   () => sfx('pop', .07, n => tone(n, 220, .16, 'triangle', .18, .3)),
   seal:  () => sfx('seal', .3, n => { tone(n, 880, .6, 'sine', .15); tone(n, 1320, .5, 'sine', .08); }),
   death: () => sfx('death', 1, n => { [110, 165, 220, 330].forEach((f, i) => tone(n + i * .04, f, 2.6, 'sine', .22)); noise(n, 1, 200, .5); }),
@@ -649,7 +708,22 @@ const head = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), goldM); head.p
 const sword = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 1.4), new THREE.MeshBasicMaterial({color:0xfff4d0})); sword.position.set(.55, .9, .4); heroG.add(sword);
 const shieldM = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshBasicMaterial({color:0xffe08a, transparent:true, opacity:.28})); shieldM.position.y = .9; shieldM.visible = false; heroG.add(shieldM);
 const hLight = new THREE.PointLight(0xffc060, 1.6, 9); hLight.position.y = 2; heroG.add(hLight);
+const crown = new THREE.Group(), crownM = new THREE.MeshBasicMaterial({color:0xffd75a});
+crown.add(new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .14, 10, 1, true), crownM));
+for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(.07, .26, 4), crownM), a = i / 5 * 6.283; sp.position.set(Math.cos(a) * .3, .18, Math.sin(a) * .3); crown.add(sp); }
+crown.position.y = 1.95; crown.visible = false; heroG.add(crown);
+const champRing = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.5, 40), new THREE.MeshBasicMaterial({color:0xff3b2a, transparent:true, opacity:.5, side:THREE.DoubleSide, depthWrite:false}));
+champRing.rotation.x = -Math.PI / 2; champRing.position.y = .05; champRing.visible = false; heroG.add(champRing);
 scene.add(heroG);
+/* hero weapon visuals */
+const wGold = new THREE.MeshBasicMaterial({color:0xffe08a});
+const orbM = Array.from({length:6}, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(.2, .08, 1), wGold); m.visible = false; scene.add(m); return m; });
+const auraM = new THREE.Mesh(new THREE.RingGeometry(.6, 1, 48), new THREE.MeshBasicMaterial({color:0xffc860, transparent:true, opacity:.2, side:THREE.DoubleSide, depthWrite:false}));
+auraM.rotation.x = -Math.PI / 2; auraM.visible = false; scene.add(auraM);
+const WPOOL = Array.from({length:8}, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({color:0xbfe8ff, transparent:true, opacity:0, depthWrite:false})); m.rotation.x = -Math.PI / 2; m.position.y = .07; m.visible = false; scene.add(m); return {m, life:0, r:1, dmg:0, tk:0}; });
+const BOLTS = Array.from({length:10}, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(.14, 16, .14), new THREE.MeshBasicMaterial({color:0xdff4ff, transparent:true, opacity:0, depthWrite:false})); m.position.y = 8; m.visible = false; scene.add(m); return {m, life:0}; });
+const JAVS = Array.from({length:8}, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(.12, .12, 1.8), wGold); m.visible = false; scene.add(m); return {m, life:0, x:0, z:0, a:0}; });
+let boltI = 0, javI = 0;
 
 /* effects: rings, corpses, soul wisps, shake, slow motion */
 const fxRing = color => { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 48), new THREE.MeshBasicMaterial({color, transparent:true, opacity:0, side:THREE.DoubleSide})); m.rotation.x = -Math.PI/2; m.position.y = .05; scene.add(m); return {m, t:1, r:1, dur:.25}; };
@@ -766,11 +840,105 @@ function flushXp(){
   if (ups) heroLevelUp(ups);
 }
 function heroLevelUp(ups){
+  const pick = choosePick(true);
   const st = hero(S.heroLv), learn = HSK.find(h => h.lv === S.heroLv);
   H.hp = Math.min(st.max, H.hp + st.max * .25); S.best = Math.max(S.best, S.heroLv);
   pillar.position.x = H.x; pillar.position.z = H.z; pillarT = 1.1; playFx(novaFx, H.x, H.z, 5, .6); addShake(.3); SND.rise(); flash('rgba(255,210,110,.35)');
-  banner('Level up!', `${heroName()} is now level ${S.heroLv}${learn ? ' and learns ' + learn.n : ''}`);
+  banner('Level up!', `${heroName()} is now level ${S.heroLv}${pick ? ' · takes ' + pick : ''}${learn ? ' · learns ' + learn.n : ''}`);
   log(`${heroName()} reaches level ${S.heroLv}${ups > 1 ? ` (+${ups})` : ''}${learn ? `. Learns ${learn.n}` : ''}`);
+}
+/* survivors-style level-up: three random offers, he takes one */
+function offers(){
+  const wOwned = Object.keys(HW).length, pOwned = Object.keys(HPAS).length, o = [];
+  for (const k in WEP) { const l = HW[k] || 0; if (l < 5 && (l || wOwned < 4)) o.push({k, kind:'w', l}); }
+  for (const k in PAS) { const l = HPAS[k] || 0; if (l < 5 && (l || pOwned < 3)) o.push({k, kind:'p', l}); }
+  for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+  return o.slice(0, 3);
+}
+const offerName = o => (o.kind === 'w' ? WEP : PAS)[o.k].n + (o.l ? ` ${o.l + 1}` : '');
+let pickT = 0;
+function choosePick(show){
+  const o = offers(); if (!o.length) return '';
+  // he favours levelling a weapon he has, then a new weapon, then passives
+  const w = x => x.kind === 'w' ? (x.l ? 3 : 2) : (x.l ? 1.5 : 1);
+  let tot = o.reduce((a, x) => a + w(x), 0), r = Math.random() * tot, pick = o[0];
+  for (const x of o) { r -= w(x); if (r <= 0) { pick = x; break; } }
+  (pick.kind === 'w' ? HW : HPAS)[pick.k] = pick.l + 1;
+  if (show) {
+    $('pickO').innerHTML = o.map(x => { const D = (x.kind === 'w' ? WEP : PAS)[x.k]; return `<div class="${x === pick ? 'on' : ''}"><b>${offerName(x)}</b><span>${x.l ? 'upgrade' : x.kind === 'w' ? 'new weapon' : 'new passive'}: ${D.d}</span></div>`; }).join('');
+    const pk = $('pick'); pk.classList.remove('on'); void pk.offsetWidth; pk.classList.add('on'); clearTimeout(pickT); pickT = setTimeout(() => pk.classList.remove('on'), 3200);
+  }
+  return offerName(pick);
+}
+function resetLoadout(){
+  HW = {}; HPAS = {};
+  const n = Math.min(6, Math.floor(((S.gen || 1) - 1) / 5)) + (S.champ ? 2 : 0);   // later heroes and champions arrive armed
+  for (let i = 0; i < n; i++) choosePick(false);
+  H.wt = {};
+}
+function hideWeapons(){ orbM.forEach(m => m.visible = false); auraM.visible = false; WPOOL.forEach(p => { p.life = 0; p.m.visible = false; }); }
+/* weapon hits use the separation grid so they only look at nearby bodies */
+function hitArea(x, z, r, dmg){
+  const k = SK[1].t > 0 && !tal('bone7') ? 3 : 1, r2 = r * r;
+  const x0 = Math.max(0, ((x - r + GOFF) / CS) | 0), x1 = Math.min(GW - 1, ((x + r + GOFF) / CS) | 0);
+  const z0 = Math.max(0, ((z - r + GOFF) / CS) | 0), z1 = Math.min(GW - 1, ((z + r + GOFF) / CS) | 0);
+  for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
+    const cc = cz * GW + cx;
+    for (let q = cStart[cc], e = cStart[cc + 1]; q < e; q++) {
+      const o = bSort[q], p = pools[bPool[o]], j = bIdx[o]; if (j >= p.n || p.hp[j] <= 0) continue;
+      const dx = p.x[j] - x, dz = p.z[j] - z;
+      if (dx * dx + dz * dz < r2) p.hp[j] -= dmg * k * (has('slayer') && (p.T.k === 'brute' || p.T.k === 'bloater') ? 4 : 1);
+    }
+  }
+}
+function reap(){
+  const L = legion(), rise = [];
+  for (const p of pools) for (let i = p.n - 1; i >= 0; i--) if (p.hp[i] <= 0) {
+    gain(p.T.soul * soulM() * Math.sqrt(L) * p.sz[i]); if (tal('swarm4') && Math.random() < .15) rise.push(p.x[i], p.z[i]); kill(p, i, true);
+  }
+  for (let i = 0; i < rise.length; i += 2) spawn(pools[0], rise[i], rise[i + 1], .4);
+}
+function randomMinionNear(r){
+  for (let tries = 0; tries < 12; tries++) {
+    const p = pools[Math.floor(Math.random() * pools.length)]; if (!p.n) continue;
+    const i = Math.floor(Math.random() * p.n), dx = p.x[i] - H.x, dz = p.z[i] - H.z;
+    if (dx * dx + dz * dz < r * r) return [p.x[i], p.z[i]];
+  }
+  return null;
+}
+function tickWeapons(dt, st){
+  const W = HW, T = H.wt || (H.wt = {}), A = st.atk, cdm = 1 - .08 * (HPAS.haste || 0);
+  if (W.orbit) {
+    const n = Math.min(6, W.orbit + 1), R = 2.8; H.orbA = (H.orbA || 0) + dt * 3.4; T.orbit = (T.orbit || 0) - dt; const tick = T.orbit <= 0; if (tick) T.orbit = .3 * cdm;
+    for (let i = 0; i < 6; i++) { const m = orbM[i]; m.visible = i < n; if (i >= n) continue; const a = H.orbA + i * 6.283 / n, x = H.x + Math.cos(a) * R, z = H.z + Math.sin(a) * R; m.position.set(x, .9, z); m.rotation.y = -a; if (tick) hitArea(x, z, 1.1, A * .6); }
+  } else orbM.forEach(m => m.visible = false);
+  if (W.aura) {
+    const r = 2.2 + .3 * W.aura; auraM.visible = true; auraM.position.set(H.x, .06, H.z); auraM.scale.setScalar(r); auraM.material.opacity = .16 + .07 * Math.sin(t * 6);
+    if ((T.aura = (T.aura || 0) - dt) <= 0) { T.aura = .4 * cdm; hitArea(H.x, H.z, r, A * .25); }
+  } else auraM.visible = false;
+  if (W.pools && (T.pools = (T.pools ?? 1) - dt) <= 0) {
+    T.pools = 3.5 * cdm;
+    for (let k = 0; k < 1 + Math.floor(W.pools / 2); k++) { const pl = WPOOL.find(x => x.life <= 0); if (!pl) break; const a = Math.random() * 6.28, d = 2 + Math.random() * 5;
+      pl.x = H.x + Math.cos(a) * d; pl.z = H.z + Math.sin(a) * d; pl.r = 1.8 + .2 * W.pools; pl.dmg = A * .35; pl.life = 3; pl.tk = 0; pl.m.visible = true; pl.m.position.x = pl.x; pl.m.position.z = pl.z; pl.m.scale.setScalar(pl.r); }
+    SND.splash();
+  }
+  for (const pl of WPOOL) if (pl.life > 0) { pl.life -= dt; pl.m.material.opacity = Math.min(.45, pl.life * .3); if ((pl.tk -= dt) <= 0) { pl.tk = .5; hitArea(pl.x, pl.z, pl.r, pl.dmg); } if (pl.life <= 0) pl.m.visible = false; }
+  if (W.bolt && (T.bolt = (T.bolt ?? 1.5) - dt) <= 0) {
+    T.bolt = (2.2 - .2 * W.bolt) * cdm;
+    for (let k = 0; k < W.bolt; k++) { const tg = randomMinionNear(11); if (!tg) break; hitArea(tg[0], tg[1], 1.4, A * 1.5); const b = BOLTS[boltI++ % BOLTS.length]; b.life = .18; b.m.visible = true; b.m.position.x = tg[0]; b.m.position.z = tg[1]; pop(tg[0], tg[1], 1.6); }
+    SND.zap(); addShake(.12);
+  }
+  if (W.jav && (T.jav = (T.jav ?? 1) - dt) <= 0) {
+    T.jav = 1.6 * cdm;
+    for (let k = 0; k < W.jav; k++) { const tg = randomMinionNear(10), a = tg ? Math.atan2(tg[1] - H.z, tg[0] - H.x) + (Math.random() - .5) * .3 : Math.random() * 6.28;
+      for (let sN = 1; sN <= 12; sN++) hitArea(H.x + Math.cos(a) * sN * .9, H.z + Math.sin(a) * sN * .9, .55, A);
+      const j = JAVS[javI++ % JAVS.length]; j.life = .3; j.x = H.x; j.z = H.z; j.a = a; j.m.visible = true; j.m.rotation.y = -a + Math.PI / 2; }
+  }
+  reap();
+}
+function tickWeaponFx(real){
+  for (const b of BOLTS) if (b.life > 0) { b.life -= real; b.m.material.opacity = Math.max(0, b.life / .18); if (b.life <= 0) b.m.visible = false; }
+  for (const j of JAVS) if (j.life > 0) { j.life -= real; const f = 1 - j.life / .3, d = f * 11; j.m.position.set(j.x + Math.cos(j.a) * d, 1, j.z + Math.sin(j.a) * d); if (j.life <= 0) j.m.visible = false; }
 }
 let H = newHero(); const spawnAt = () => { const a = Math.random() * 6.28; H.x = Math.cos(a) * 10; H.z = Math.sin(a) * 10; }; spawnAt();
 let earnedSec = 0, sps = 0, dps = 0, secT = 0, dmgSec = 0, mode = null, rageOn = false, colT = 40;
@@ -794,17 +962,24 @@ function heroAttack(rad, dmg, only){
 }
 function heroDies(){
   const st = hero(S.heroLv);
-  H.alive = false; H.respawn = 3.4; heroG.visible = false;
+  H.alive = false; H.respawn = 3.4; heroG.visible = false; hideWeapons();
   gain(st.bounty); S.slain++;
-  playFx(boomFx, H.x, H.z, 10, 1.2); addShake(1.4); slowT = CALM ? 0 : 1.5; SND.death(); SND.slain();
-  flash('rgba(255,236,190,.9)'); banner('Hero slain', `+${fmt(st.bounty * (SK[2].t > 0 ? 3 : 1) * dreadM())} souls`);
-  for (let n = 0; n < 40; n++) { wBudget = 40; wisp(H.x + (Math.random() - .5) * 3, H.z + (Math.random() - .5) * 3); }
+  const bigOne = S.champ;
+  playFx(boomFx, H.x, H.z, bigOne ? 16 : 10, bigOne ? 1.8 : 1.2); addShake(bigOne ? 1.6 : 1.4); slowT = CALM ? 0 : bigOne ? 2.8 : 1.5; SND.death(); SND.slain();
+  flash(bigOne ? 'rgba(255,245,210,1)' : 'rgba(255,236,190,.9)');
+  banner(bigOne ? 'Champion slain' : 'Hero slain', `${bigOne ? heroName() + ' falls · ' : ''}+${fmt(st.bounty * (SK[2].t > 0 ? 3 : 1) * dreadM())} souls`);
+  if (bigOne) { playFx(novaFx, H.x, H.z, 22, 2.2); playFx(wardFx, H.x, H.z, 12, 1.4); crown.visible = false; champRing.visible = false; $('hero').classList.remove('champ'); }
+  for (let n = 0; n < (bigOne ? 120 : 40); n++) { wBudget = 120; wisp(H.x + (Math.random() - .5) * (bigOne ? 6 : 3), H.z + (Math.random() - .5) * (bigOne ? 6 : 3)); }
   log(`${heroName(S.heroLv)} falls. +${fmt(st.bounty * (SK[2].t > 0 ? 3 : 1) * dreadM())} souls`);
   if (lastStand) { lastStand = false; $('vign').classList.remove('on'); for (const p of portals) p.sealed = 0; playFx(wardFx, 0, 0, 14, 1); log('The seals shatter. Your wards rise again'); setTimeout(() => banner('You survive', 'The seals shatter and your wards rise', 'blue'), 1500); }
   const wasChamp = S.champ;
   S.heroLv++; S.gen = (S.gen || 1) + 1; S.best = Math.max(S.best, S.heroLv);
   if (wasChamp) conquer();
   S.champ = S.gen % 10 === 0;
+  if (S.champ) {   // wave 10: the build-up before the champion lands
+    H.respawn = 5.5; introT = 5.5; drumT = 0;
+    setTimeout(() => { banner('A champion approaches', `${realmName()} sends its finest`, 'red'); $('stage').classList.add('lb'); $('vign').classList.add('champ'); SND.horn(); }, wasChamp ? 3000 : 1600);
+  }
   save();
 }
 function conquer(){
@@ -812,18 +987,31 @@ function conquer(){
   const cd3 = Math.max(1, Math.round(1 + .5 * cu('tithe'))); S.dread += cd3; S.dreadTotal += cd3; S.conq = (S.conq || 0) + 1;
   const T = TYPES.find(t => t.realm === S.realm);
   log(`${old} is conquered! +${cd3} Dread${T ? `. ${T.n}s join your horde` : ''}`);
-  setTimeout(() => { applyRealm(); flash('rgba(255,255,255,.85)'); addShake(1); SND.chime(); SND.rise(); banner('Realm conquered', `Onward to ${realmName()}${T ? ` · ${T.n}s join you` : ''} · +${cd3} Dread`); }, 1400);
+  setTimeout(() => { applyRealm(); flash('rgba(255,255,255,.85)'); addShake(1); SND.chime(); SND.rise(); banner('Realm conquered', `Onward to ${realmName()}${T ? ` · ${T.n}s join you` : ''} · +${cd3} Dread`); }, 2800);
 }
 function heroRises(){
   const prev = S.trait, pool = TRAITS.filter(x => x.id !== prev);
   S.trait = S.heroLv >= 2 ? pool[Math.floor(Math.random() * pool.length)].id : null;
-  H = newHero(); spawnAt(); heroG.visible = true;
+  if (!S.champ) S.hname = rollName();
+  H = newHero(); spawnAt(); heroG.visible = true; resetLoadout(); H.hp = hero(S.heroLv).max;
   heroG.scale.setScalar(S.champ ? 1.6 : 1); goldM.color.setHex(S.champ ? 0xff6a4a : 0xffd36a);
   const learn = HSK.find(h => h.lv === S.heroLv), tr = trait();
   log(`${heroName(S.heroLv)} rises: level ${S.heroLv}${tr ? `, ${tr.n}` : ''}${learn ? `. Learns ${learn.n}` : ''}`);
   pillar.position.x = H.x; pillar.position.z = H.z; pillarT = 1.4; playFx(novaFx, H.x, H.z, 6, .7); addShake(.35); SND.rise();
-  if (S.champ) { banner(heroName(), `Champion of ${realmName()} · level ${S.heroLv}${tr ? ' · ' + tr.n : ''}`, 'red'); SND.horn(); addShake(.8); flash('rgba(255,90,60,.45)'); }
-  else banner(`${heroName(S.heroLv)} rises`, `Level ${S.heroLv}${tr ? ' · ' + tr.n : ''}${learn ? ' · learns ' + learn.n : ''}`);
+  champEnraged = false; crown.visible = !!S.champ; champRing.visible = !!S.champ; $('hero').classList.toggle('champ', !!S.champ);
+  if (S.champ) {
+    const full = REALMS[realmIx()].champ, comma = full.indexOf(','), epi = comma > 0 ? full.slice(comma + 2) : `Champion of ${realmName()}`;
+    banner(heroName(), `${cap1(epi)} · level ${S.heroLv}${tr ? ' · ' + tr.n : ''}`, 'red champ');
+    SND.roar(); SND.horn(); addShake(1.5); flash('rgba(255,70,40,.75)'); slowT = CALM ? 0 : 1.6;
+    pillar.material.color.setHex(0xff3b2a); pillarT = 2;
+    playFx(boomFx, H.x, H.z, 14, 1); playFx(novaFx, H.x, H.z, 8, .7);
+    // the landing shockwave: obliterate the closest, hurl the rest back
+    for (const p of pools) for (let i = 0; i < p.n; i++) { const dx = p.x[i] - H.x, dz = p.z[i] - H.z, d = Math.hypot(dx, dz) || .01;
+      if (d < 8) p.hp[i] = 0; else if (d < 16) { const k = (16 - d) * .7 / d; p.x[i] += dx * k; p.z[i] += dz * k; } }
+    cowerT = 3; H.shield = 3;   // the horde reels back before it dares to close in
+    reap();
+    setTimeout(() => { $('stage').classList.remove('lb'); $('vign').classList.remove('champ'); pillar.material.color.setHex(0xffd36a); }, 2600);
+  } else { pillar.material.color.setHex(0xffd36a); banner(`${heroName(S.heroLv)} rises`, `Level ${S.heroLv}${tr ? ' · ' + tr.n : ''}${learn ? ' · learns ' + learn.n : ''}`); }
   save();
 }
 function startLastStand(){
@@ -849,7 +1037,8 @@ function newRun(keepMeta){
   while (portals.length > 4) scene.remove(portals.pop().g);
   for (const p of portals) { p.sealed = 0; p.frenzy = 0; p.acc = 0; }
   for (const k of SK) { k.t = 0; k.c = 0; }
-  lastStand = false; over = false; colT = 40; H = newHero(); spawnAt(); heroG.visible = true; crystal.visible = true; shards.forEach(sh => sh.m.visible = false); $('vign').classList.remove('on'); recomputeMods();
+  champEnraged = false; introT = 0; cowerT = 0; crown.visible = false; champRing.visible = false; $('hero').classList.remove('champ'); $('stage').classList.remove('lb'); $('vign').classList.remove('champ');
+  lastStand = false; over = false; colT = 40; HW = {}; HPAS = {}; H = newHero(); spawnAt(); heroG.visible = true; hideWeapons(); crystal.visible = true; shards.forEach(sh => sh.m.visible = false); $('vign').classList.remove('on'); recomputeMods();
   $('log').innerHTML = ''; $('over').classList.remove('on'); setMode(null); buildTal(); buildUps(); buildKing();
   heroG.scale.setScalar(1); goldM.color.setHex(0xffd36a); applyRealm();
   log(`${heroName(1)} enters ${realmName()}.${S.tal.length ? ` ${S.tal.length} talents carry over.` : ''}`);
@@ -1036,7 +1225,7 @@ const DEV = [
   ['Souls', [['+1K', () => S.souls += 1e3], ['+1M', () => S.souls += 1e6], ['×10', () => S.souls *= 10], ['Zero', () => S.souls = 0]]],
   ['Dread', [['+5', () => { S.dread += 5; S.dreadTotal += 5; }], ['+50', () => { S.dread += 50; S.dreadTotal += 50; }]]],
   ['Game speed', [1, 2, 5, 10].map(v => [`${v}×`, () => devSpeed = v, () => devSpeed === v])],
-  ['Hero', [['Kill', () => { if (H.alive) H.hp = -1e300; }], ['Heal', () => H.hp = hero(S.heroLv).max], ['Level +1', () => { S.heroLv++; H.hp = hero(S.heroLv).max; }], ['Level −1', () => { S.heroLv = Math.max(1, S.heroLv - 1); H.hp = Math.min(H.hp, hero(S.heroLv).max); }], ['Fill XP', () => { if (H.alive) { heroXp(xpReq(S.heroLv) - H.xp); flushXp(); } }], ['Reroll trait', rerollTrait]]],
+  ['Hero', [['Kill', () => { if (H.alive) H.hp = -1e300; }], ['Heal', () => H.hp = hero(S.heroLv).max], ['Level +1', () => { S.heroLv++; H.hp = hero(S.heroLv).max; }], ['Level −1', () => { S.heroLv = Math.max(1, S.heroLv - 1); H.hp = Math.min(H.hp, hero(S.heroLv).max); }], ['Fill XP', () => { if (H.alive) { heroXp(xpReq(S.heroLv) - H.xp); flushXp(); } }], ['Reroll trait', rerollTrait], ['Give a pick', () => { if (H.alive) choosePick(true); }], ['Max weapons', () => { for (const k in WEP) if (Object.keys(HW).length < 4 || HW[k]) HW[k] = 5; }]]],
   ['Portals', [['Seal all (last stand)', () => portals.forEach(p => p.sealed = sealTime())], ['Unseal all', () => portals.forEach(p => p.sealed = 0)]]],
   ['Horde', [['+500 minions', () => { for (let i = 0; i < 500; i++) { const a = Math.random() * 6.28, r = 6 + Math.random() * 12; spawn(pickType(), Math.cos(a) * r, Math.sin(a) * r); } }], ['Clear', () => pools.forEach(p => p.n = 0)], ['Unlock pacts', () => { for (const k of ['imps','archers','wraiths','bloaters','brutes']) S.up[k] = 1; }], ['Upgrades +5', () => { for (const k of ['rate','claws','hide','harvest']) S.up[k] += 5; }]]],
   ['Realm', [['Next hero is champion', () => { S.gen = Math.ceil(S.gen / 10) * 10 - 1; }], ['Conquer realm', () => { conquer(); buildUps(); }], ['Unlock realm minions', () => { S.realmMax = Math.max(S.realmMax || 1, 4); buildUps(); }]]],
@@ -1208,14 +1397,15 @@ function frame(now){
     const tdm = T.dmg * dk * (T.k === 'archer' && tal('bone3') ? 3 : 1) * ((T.k === 'imp' || T.k === 'hound') && tal('swarm6') ? 1.5 : 1), burst = T.burst ? T.burst * dm * L * (rage ? 2 : 1) * (tal('plague3') ? 2 : 1) * (has('fireproof') ? .1 : 1) : 0;
     for (let i = p.n - 1; i >= 0; i--) {
       let x = p.x[i], z = p.z[i], tx, tz; const sz = p.sz[i], s = T.sc * sz, spd = spdBase / (sz > 1 ? 1.6 : 1);
-      if (H.alive) { tx = H.x + Math.cos(p.a[i]) * (p.r[i] + (sz - 1) * .8); tz = H.z + Math.sin(p.a[i]) * (p.r[i] + (sz - 1) * .8); }
+      if (H.alive && cowerT > 0) { const ax = x - H.x, az = z - H.z, ad = Math.hypot(ax, az) || 1, R = Math.max(ad, 12); tx = H.x + ax / ad * R; tz = H.z + az / ad * R; }
+      else if (H.alive) { tx = H.x + Math.cos(p.a[i]) * (p.r[i] + (sz - 1) * .8); tz = H.z + Math.sin(p.a[i]) * (p.r[i] + (sz - 1) * .8); }
       else { tx = Math.cos(p.a[i]) * (p.r[i] + 5) * 1.3; tz = Math.sin(p.a[i]) * (p.r[i] + 5) * 1.3; }
       const dx = tx - x, dz = tz - z, d = Math.sqrt(dx*dx + dz*dz);
       if (d > .05) { const k = Math.min(d, spd) / d; x += dx * k; z += dz * k; }
       p.x[i] = x; p.z[i] = z;
       if (H.alive) {
         const hx = x - H.x, hz = z - H.z, h2 = hx*hx + hz*hz, cr = crBase + (sz - 1) * .9;
-        if (h2 < cr * cr) {
+        if (cowerT <= 0 && h2 < cr * cr) {
           if (burst) { dmg += burst; gain(T.soul * soulM() * Math.sqrt(L)); pop(x, z); addShake(.12); SND.pop(); kill(p, i, true); continue; }
           dmg += tdm * p.dm[i] * dt; if (!range) touch++;
         }
@@ -1292,6 +1482,13 @@ function frame(now){
     }
     if (has('aura') && H.auraT <= 0) { H.auraT = .6; heroAttack(3.4, st.atk, ['imp', 'wraith']); }
     if (S.heroLv >= 5 && H.novaT <= 0) { H.novaT = 7; heroAttack(st.rad * 2.2, st.atk * 2); playFx(novaFx, H.x, H.z, st.rad * 2.2, .5); addShake(.7); SND.nova(); }
+    tickWeapons(dt, st);
+    if (S.champ && !champEnraged && H.hp < st.max * .5) {
+      champEnraged = true; SND.roar(); addShake(1); flash('rgba(255,40,20,.6)'); playFx(novaFx, H.x, H.z, st.rad * 3, .8); heroAttack(st.rad * 2.6, st.atk * 2); reap();
+      banner('Enraged!', `${heroName()} strikes faster and harder`, 'red'); log(`${heroName()} is enraged`); $('vign').classList.add('champ');
+    }
+    if (champEnraged && (drumT -= real) <= 0) { drumT = .7; SND.drum(); }
+    champRing.material.opacity = .35 + .25 * Math.sin(t * (champEnraged ? 14 : 5));
     if (S.heroLv >= 7 && H.shieldT <= 0 && H.hp < st.max * .6) { H.shieldT = 14; H.shield = 2.5; log(`${heroName(S.heroLv)} raises a divine shield`); SND.seal(); }
     shieldM.visible = H.shield > 0;
     goldM.emissive.setHex(H.hit > 0 ? 0xff4020 : S.champ ? 0x6a1010 : 0x8a5a10);
@@ -1301,6 +1498,14 @@ function frame(now){
     if (H.hp > 0) flushXp();
     if (H.hp <= 0) heroDies();
   } else if (!over && (H.respawn -= dt) <= 0) heroRises();
+  tickWeaponFx(real); cowerT = Math.max(0, cowerT - dt);
+  if (introT > 0) {   // drums quicken and the ground shakes harder as the champion nears
+    introT -= real; const k = 1 - Math.max(0, introT) / 5.5;
+    if ((drumT -= real) <= 0) { drumT = .75 - k * .5; SND.drum(); }
+    if (!CALM) shake = Math.max(shake, k * .45);
+    scene.fog.color.lerp(new THREE.Color(0x4a0a08), real * .8);
+    if (introT <= 0) { scene.fog.color.setHex(REALMS[realmIx()].fog); }
+  }
 
   // effects
   for (const f of fxAll) if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.dur); const s = .2 + f.t * f.r; f.m.scale.set(s, s, s); f.m.material.opacity = (1 - f.t) * .9; }
@@ -1353,8 +1558,8 @@ function drawUI(st, L, status){
   $('tabDn').textContent = S.dread ? `· ${S.dread}` : '';
   $('tabKn').textContent = S.crowns ? `· ${S.crowns}` : (S.realmMax || 1) >= KREQ ? '· !' : '';
   $('sBest').textContent = S.best;
-  const left = 10 - ((S.gen - 1) % 10) - 1, rl = $('hRealm'); rl.classList.toggle('ch', !!S.champ);
-  rl.innerHTML = `<b>${realmName()}</b><span>${S.champ ? 'Champion fight' : left === 0 ? 'Champion next' : `Champion in ${left} hero${left === 1 ? '' : 'es'}`}</span>`;
+  const wave = ((S.gen - 1) % 10) + 1, rl = $('hRealm'); rl.classList.toggle('ch', !!S.champ);
+  rl.innerHTML = `<b>${realmName()}</b><span>${S.champ ? `Wave 10 of 10 · champion${champEnraged ? ' · enraged' : ''}` : `Wave ${wave} of 10${wave === 9 ? ' · champion next' : ''}`}</span>`;
   $('hName').textContent = heroName(S.heroLv); $('hLv').textContent = 'Level ' + S.heroLv;
   const hp = H.alive ? Math.max(0, H.hp) : 0;
   $('hBar').style.width = (hp / st.max * 100).toFixed(1) + '%';
@@ -1369,6 +1574,7 @@ function drawUI(st, L, status){
     el.firstChild.textContent = lock ? `${h.n} · Lv ${h.lv}` : h.n;
     el.lastChild.style.width = lock ? '0' : (i === 1 ? H.chan / CHANNEL : Math.max(0, Math.min(1, ready[i]))) * 100 + '%';
   });
+  $('hWep').innerHTML = H.alive ? Object.entries(HW).map(([k, l]) => `<span>${WEP[k].n} ${l}</span>`).join('') + Object.entries(HPAS).map(([k, l]) => `<span class="p">${PAS[k].n} ${l}</span>`).join('') : '';
   const opens = openPortals().length;
   $('throne').classList.toggle('ls', lastStand);
   $('pips').innerHTML = portals.map(p => `<i class="${p.sealed > 0 ? 'seal' : ''}"></i>`).join('');
@@ -1394,9 +1600,11 @@ function drawUI(st, L, status){
 bodies ${pools.map(p => p.T.k.slice(0, 3) + ' ' + p.n).join(' · ')}
 corpses ${cCount} · wisps ${wN} · portals ${portals.length}
 realm ${S.realm} (max ${S.realmMax}) · hero gen ${S.gen} lv ${S.heroLv}${S.champ ? ' CHAMPION' : ''} ${H.bold ? 'BOLD' : 'wary'} ${H.alive ? 'hp ' + fmt(H.hp) + ' xp ' + fmt(H.xp) + '/' + fmt(xpReq(S.heroLv)) : 'dead'} · ${S.trait || 'no trait'} · slow ${H.slow.toFixed(2)}
-mods ${Object.entries(TM).map(([k, v]) => k + ' +' + Math.round(v * 100) + '%').join(' · ') || 'none'}`;
+mods ${Object.entries(TM).map(([k, v]) => k + ' +' + Math.round(v * 100) + '%').join(' · ') || 'none'}
+loadout ${Object.entries({...HW, ...HPAS}).map(([k, l]) => k + ' ' + l).join(' · ') || 'none'}`;
 }
 recomputeMods(); applyStartTalents(); applyRealm();
+resetLoadout(); H.hp = hero(S.heroLv).max;
 if (S.lastSeen) setTimeout(() => offline((Date.now() - S.lastSeen) / 1000), 600);
 if (migrated) setTimeout(() => log(`The Dark Lord tree was rebuilt: ${migrated} Dread refunded`), 800);
 if (S.champ) { heroG.scale.setScalar(1.6); goldM.color.setHex(0xff6a4a); }
