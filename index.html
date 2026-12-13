@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Horde Lord</title>
-<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. Includes realms with champion bosses that change the arena colours and unlock new minions, a branching passive skill tree and dev controls. The hero picks survivors-style weapons such as orbiting blades, holy water and lightning as he levels. Heroes talk in speech bubbles, a news ticker reports your atrocities, and heroes who beat you return as nemeses. A reverse Vampire Survivors, horde idle roguelite.">
+<meta name="claude:search" content="A playable 3D top-down incremental game where you are the villain on a warded throne at the centre of a moonlit arena. Portals summon ghouls, imps, bone archers, wraiths, bloaters and brutes to swarm one glowing hero who tries to seal every portal and break your wards, ending in a last stand where you summon at the throne. Corpses pile up, souls drift home, the screen shakes and the hero dies in slow motion; defeats earn Dread for Swarm, Plague and Bone talent paths. Works on phones. The arena is an island ringed by glowing dark blue ichor with rock spires. Includes realms with champion bosses that change the arena colours and unlock new minions, a branching passive skill tree and dev controls. The hero picks survivors-style weapons such as orbiting blades, holy water and lightning as he levels. Heroes talk in speech bubbles, a news ticker reports your atrocities, and heroes who beat you return as nemeses. Low-poly minions waddle across a flagstone arena with glowing ichor, braziers and ruined pillars. A reverse Vampire Survivors, horde idle roguelite.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -250,6 +250,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px calc(12px + var(--sb));border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .foot button,#closeSheet{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;min-height:44px}
 .foot button:focus-visible,#closeSheet:focus-visible{outline:2px solid var(--fire)}
+.fxp{position:relative}.fxm{position:absolute;bottom:52px;right:0;z-index:30;background:#16121d;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:220px;box-shadow:0 8px 30px #0008}.fxm[hidden]{display:none}.fxm label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 4px;min-height:36px;color:var(--ink,#eee);cursor:pointer}.fxm input{width:18px;height:18px;accent-color:#b06aff}.fxm .fxr{display:flex;gap:6px;margin-top:6px}.fxm .fxr button{flex:1;min-height:36px}
 @media(max-width:760px){
  .wrap{grid-template-columns:1fr}
  .side{position:fixed;left:0;right:0;bottom:0;height:min(72dvh,640px);border:0;border-top:1px solid var(--fire);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .25s ease;z-index:10;box-shadow:0 -10px 40px rgba(0,0,0,.6)}
@@ -317,7 +318,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   <div class="pane" id="tal" hidden></div>
   <div class="pane" id="king" hidden></div>
   <div class="pane" id="hall" hidden></div>
-  <div class="foot"><span>Greybox prototype · saves in this browser</span><button id="reset">Reset all</button></div>
+  <div class="foot"><span>Prototype · saves in this browser</span><span class="fxp"><button id="fxB" aria-expanded="false" aria-controls="fxM">Effects</button><div class="fxm" id="fxM" hidden role="group" aria-label="Visual effects"></div></span><button id="reset">Reset all</button></div>
 </aside>
 </div>
 <div class="tree" id="tree" role="dialog" aria-modal="true" aria-label="Dark Lord passive tree">
@@ -328,6 +329,12 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <div class="dev" id="dev" aria-label="Dev controls"><h3>Dev controls <button id="devX">Close</button></h3><div id="devBody"></div><pre id="devStats"></pre></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -345,6 +352,10 @@ S.cu = S.cu || {}; S.crowns = S.crowns || 0; S.kingdoms = S.kingdoms || 0;
 let migrated = 0;
 if (S.treeV !== 2) { migrated = (S.tal || []).length * 2; S.dread = (S.dread || 0) + migrated; S.tal = []; S.treeV = 2; }   // the tree was rebuilt: refund it
 let spsNow = 0;
+const FXK = [['glow','Glow (bloom)'],['shadows','Shadows'],['shake','Screen shake'],['slow','Slow motion on kills'],['flash','Screen flashes'],['corpses','Corpses and soul wisps'],['decor','Arena props'],['waddle','Minion waddle']];
+const FX = Object.fromEntries(FXK.map(([k]) => [k, true]));
+try { const sv = JSON.parse(localStorage.getItem('hordelord-fx') || 'null'); if (sv) Object.assign(FX, sv); else if (localStorage.getItem('hordelord-glow') === 'off') FX.glow = false; } catch(e) {}
+let glowPref = FX.glow;
 const save = () => { S.lastSeen = Date.now(); S.spsSave = spsNow; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const tal = id => S.tal.includes(id);
 
@@ -359,15 +370,15 @@ const REALMS = [
 const realmIx = () => Math.min(REALMS.length - 1, (S.realm || 1) - 1);
 const realmName = () => REALMS[realmIx()].n + ((S.realm || 1) > REALMS.length ? ` ${roman(S.realm - REALMS.length + 1)}` : '');
 const TYPES = [
-  {k:'ghoul',   n:'Ghoul',       spd:2.2, hp:3,   dmg:1,  soul:1,   sc:1,   ring:0,  y:.4,  w:10, col:0x9d72ff},
-  {k:'imp',     n:'Imp',         spd:4.0, hp:1.2, dmg:.6, soul:.6,  sc:.8,  ring:0,  y:.35, w:7,  col:0xff4a3d, pact:'imps'},
-  {k:'archer',  n:'Bone archer', spd:2.0, hp:1.5, dmg:.9, soul:1.2, sc:1,   ring:5,  y:.45, w:4,  col:0xe8dcc4, pact:'archers', range:7.6},
-  {k:'wraith',  n:'Wraith',      spd:5.6, hp:.8,  dmg:.7, soul:.8,  sc:.9,  ring:0,  y:1.6, w:5,  col:0x6fe3ff, pact:'wraiths', fly:true},
-  {k:'bloater', n:'Bloater',     spd:1.1, hp:6,   dmg:0,  soul:4,   sc:1.3, ring:0,  y:.55, w:2,  col:0xc6d14a, pact:'bloaters', burst:30},
-  {k:'brute',   n:'Brute',       spd:1.3, hp:20,  dmg:5,  soul:6,   sc:1.7, ring:.5, y:.6,  w:2,  col:0x3fa86a, pact:'brutes'},
-  {k:'hound',   n:'Hellhound',   spd:4.8, hp:2.5, dmg:1.5, soul:1.4, sc:.9, ring:0,  y:.3,  w:6,  col:0xff7a2a, realm:2},
-  {k:'gargoyle',n:'Gargoyle',    spd:2.6, hp:10,  dmg:2,  soul:3,   sc:1.2, ring:0,  y:1.9, w:3,  col:0x9aa3b5, realm:3, fly:true},
-  {k:'lich',    n:'Lich',        spd:1.6, hp:4,   dmg:2.6, soul:3,  sc:1.1, ring:6,  y:.55, w:2,  col:0x7dff8a, realm:4, range:9.5},
+  {k:'ghoul',   n:'Ghoul',       spd:2.2, hp:3,   dmg:1,  soul:1,   sc:1,   ring:0,  y:0,  w:10, col:0x9d72ff},
+  {k:'imp',     n:'Imp',         spd:4.0, hp:1.2, dmg:.6, soul:.6,  sc:.8,  ring:0,  y:0, w:7,  col:0xff4a3d, pact:'imps'},
+  {k:'archer',  n:'Bone archer', spd:2.0, hp:1.5, dmg:.9, soul:1.2, sc:1,   ring:5,  y:0, w:4,  col:0xe8dcc4, pact:'archers', range:7.6},
+  {k:'wraith',  n:'Wraith',      spd:5.6, hp:.8,  dmg:.7, soul:.8,  sc:.9,  ring:0,  y:1.1, w:5,  col:0x6fe3ff, pact:'wraiths', fly:true},
+  {k:'bloater', n:'Bloater',     spd:1.1, hp:6,   dmg:0,  soul:4,   sc:1.3, ring:0,  y:0, w:2,  col:0xc6d14a, pact:'bloaters', burst:30},
+  {k:'brute',   n:'Brute',       spd:1.3, hp:20,  dmg:5,  soul:6,   sc:1.7, ring:.5, y:0,   w:2,  col:0x3fa86a, pact:'brutes'},
+  {k:'hound',   n:'Hellhound',   spd:4.8, hp:2.5, dmg:1.5, soul:1.4, sc:.9, ring:0,  y:0,  w:6,  col:0xf27a2a, realm:2},
+  {k:'gargoyle',n:'Gargoyle',    spd:2.6, hp:10,  dmg:2,  soul:3,   sc:1.2, ring:0,  y:1.5, w:3,  col:0x9aa3b5, realm:3, fly:true},
+  {k:'lich',    n:'Lich',        spd:1.6, hp:4,   dmg:2.6, soul:3,  sc:1.1, ring:6,  y:0, w:2,  col:0x7dff8a, realm:4, range:9.5},
 ];
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const UP = [
@@ -629,7 +640,7 @@ $('snd').addEventListener('click', () => {
 
 /* ---------- scene ---------- */
 const stage = $('stage');
-const renderer = new THREE.WebGLRenderer({antialias:!MOB, alpha:true, powerPreference:'high-performance'});
+const renderer = new THREE.WebGLRenderer({antialias:!MOB, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(MOB ? 1.5 : 2, window.devicePixelRatio || 1));
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -673,7 +684,23 @@ for (let i = 0; i <= SEG; i++) {
 for (let i = 1; i <= SEG; i++) gIdx.push(0, i % SEG + 1, i);
 for (let i = 0; i < SEG; i++) { const k = i * 2; skIdx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
 const gGeo = new THREE.BufferGeometry(); gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3)); gGeo.setIndex(gIdx); gGeo.computeVertexNormals();
-const groundM = new THREE.MeshLambertMaterial({color:0x241b2e}), ground = new THREE.Mesh(gGeo, groundM); scene.add(ground);
+gGeo.setAttribute('uv', new THREE.Float32BufferAttribute(gPos.flatMap((v, i) => i % 3 === 1 ? [] : [v / 9]), 2));
+/* a procedural flagstone floor: irregular stones, dark grout, a few cracks */
+function stoneTexture(){
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d');
+  g.fillStyle = '#3a3542'; g.fillRect(0, 0, N, N);
+  const cells = 6, sz = N / cells, rnd = (a, b) => a + Math.random() * (b - a);
+  const pts = []; for (let y = 0; y <= cells; y++) for (let x = 0; x <= cells; x++) pts.push([x * sz + (x % cells ? rnd(-sz * .22, sz * .22) : 0), y * sz + (y % cells ? rnd(-sz * .22, sz * .22) : 0)]);
+  const P = (x, y) => pts[y * (cells + 1) + x];
+  for (let y = 0; y < cells; y++) for (let x = 0; x < cells; x++) {
+    const q = [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], v = Math.round(rnd(128, 175));
+    g.fillStyle = `rgb(${v},${v - 4},${v + 6})`; g.beginPath(); q.forEach(([px, py], i) => { const cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2, ix = px + (cx - px) * .06, iy = py + (cy - py) * .06; i ? g.lineTo(ix, iy) : g.moveTo(ix, iy); }); g.closePath(); g.fill();
+    for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '0,0,0'},${rnd(.02, .06)})`; g.fillRect(rnd(x * sz, (x + 1) * sz), rnd(y * sz, (y + 1) * sz), rnd(4, 18), rnd(4, 18)); }
+    if (Math.random() < .35) { g.strokeStyle = 'rgba(30,24,36,.55)'; g.lineWidth = 2; g.beginPath(); let cx = rnd(x * sz, (x + 1) * sz), cy = rnd(y * sz, (y + 1) * sz); g.moveTo(cx, cy); for (let k = 0; k < 4; k++) { cx += rnd(-22, 22); cy += rnd(-22, 22); g.lineTo(cx, cy); } g.stroke(); }
+  }
+  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4; return tx;
+}
+const groundM = new THREE.MeshLambertMaterial({color:0x241b2e, map:stoneTexture()}), ground = new THREE.Mesh(gGeo, groundM); scene.add(ground);
 const skGeo = new THREE.BufferGeometry(); skGeo.setAttribute('position', new THREE.Float32BufferAttribute(skPos, 3)); skGeo.setAttribute('color', new THREE.Float32BufferAttribute(skCol, 3)); skGeo.setIndex(skIdx); skGeo.computeVertexNormals();
 scene.add(new THREE.Mesh(skGeo, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide})));
 for (const [r, w, o] of [[ARENA, .25, .5], [ARENA*.62, .12, .25], [ARENA*.3, .08, .18]]) {
@@ -709,6 +736,36 @@ for (let i = 0; i < 26; i++) {
   const a = rnd(0, Math.PI * 2), r = shore(a) - rnd(.2, 1.2), s = rnd(.5, 1.3), m = new THREE.Mesh(boulderG, rockM);
   m.scale.set(s, s * .7, s); m.position.set(Math.cos(a) * r, .2 * s, Math.sin(a) * r); m.rotation.set(rnd(0, .4), rnd(0, 6), rnd(0, .4)); scene.add(m);
 }
+/* arena dressing: ruined pillars, braziers, banners, scattered bones */
+const propStone = new THREE.MeshLambertMaterial({color:0x6a5f78}), flames = [], decor = new THREE.Group(); scene.add(decor);
+const mk = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; return m; };
+const avoidPortal = a => [0, 1, 2, 3].some(k => { const pa = k / 4 * Math.PI * 2 - Math.PI / 2; let d = Math.abs(((a - pa) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); return d < .3; });
+for (let i = 0; i < 12; i++) {
+  const a = i / 12 * Math.PI * 2 + .26; if (avoidPortal(a)) continue;
+  const r = ARENA - .4 + Math.random() * .8, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 1.2 + Math.random() * 2.6;
+  if (i % 3 === 0) {   // brazier
+    const g = new THREE.Group(); g.position.set(x, 0, z);
+    g.add(mk(new THREE.CylinderGeometry(.12, .2, 1.1, 6), propStone, 0, .55, 0));
+    g.add(mk(new THREE.CylinderGeometry(.45, .25, .3, 8), new THREE.MeshLambertMaterial({color:0x3a3040}), 0, 1.2, 0));
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 6), new THREE.MeshBasicMaterial({color:0xffb050})); fl.position.y = 1.65; g.add(fl); flames.push(fl);
+    decor.add(g);
+  } else {   // broken pillar with a fallen chunk
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, h, 7), propStone); m.position.set(x, h / 2, z); m.rotation.y = Math.random() * 3; decor.add(m);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.1, .25, 1.1), propStone); cap.position.set(x, h + .12, z); cap.rotation.set(Math.random() * .2, Math.random() * 3, Math.random() * .2); if (h > 2.2) decor.add(cap);
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .8, 7), propStone); ch.position.set(x + Math.cos(a + 1.6) * 1.2, .38, z + Math.sin(a + 1.6) * 1.2); ch.rotation.set(Math.PI / 2, Math.random() * 3, 0); decor.add(ch);
+  }
+}
+for (let i = 0; i < 6; i++) {   // banners
+  const a = i / 6 * Math.PI * 2 + .55; if (avoidPortal(a)) continue;
+  const r = ARENA - 1.6, g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.rotation.y = -a + Math.PI / 2;
+  g.add(mk(new THREE.BoxGeometry(.08, 3.2, .08), new THREE.MeshLambertMaterial({color:0x3a2a22}), 0, 1.6, 0));
+  g.add(mk(new THREE.BoxGeometry(.8, 1.4, .03), new THREE.MeshLambertMaterial({color:0x4a2a7a}), .42, 2.4, 0));
+  g.add(mk(new THREE.ConeGeometry(.16, .3, 4), new THREE.MeshBasicMaterial({color:0xc9a6ff}), .42, 2.4, .03, Math.PI / 2));
+  decor.add(g);
+}
+{ const boneM = new THREE.MeshLambertMaterial({color:0xd8ccb0}), bg = new THREE.BoxGeometry(.06, .06, .4), skull = new THREE.IcosahedronGeometry(.12, 0);
+  for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, r = 6 + Math.random() * (ARENA - 7), m = new THREE.Mesh(i % 5 ? bg : skull, boneM); m.position.set(Math.cos(a) * r, .04, Math.sin(a) * r); m.rotation.y = Math.random() * 3; decor.add(m); } }
+
 /* bubbles rising and popping in the ichor */
 const bubbleM = new THREE.MeshBasicMaterial({color:0x9fe6ff, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false});
 const bubbles = Array.from({length: MOB ? 10 : 18}, () => {
@@ -718,13 +775,14 @@ const bubbles = Array.from({length: MOB ? 10 : 18}, () => {
 function applyRealm(){
   const R = REALMS[realmIx()];
   ichorU.uD.value.setHex(R.deep); ichorU.uM.value.setHex(R.mid); ichorU.uH.value.setHex(R.hi);
-  groundM.color.setHex(R.ground); scene.fog.color.setHex(R.fog);
+  groundM.color.setHex(R.ground).multiplyScalar(2.4); scene.fog.color.setHex(R.fog); scene.background = new THREE.Color(R.fog);
   for (const b of bubbles) b.m.material.color.setHex(R.bub);
   const sc = skGeo.attributes.color; for (let i = 0; i < sc.count; i++) if (i % 2) sc.setXYZ(i, R.glow[0] * .55, R.glow[1] * .55, R.glow[2] * .55); sc.needsUpdate = true;
   for (const g of glowGeos) { const c = g.attributes.color, k = g.userData.k; for (let i = 0; i < c.count; i++) { const v = Math.max(0, k[i]); c.setXYZ(i, .22 + v * R.glow[0] * .9, .17 + v * R.glow[1] * .9, .2 + v * R.glow[2] * .9); } c.needsUpdate = true; }
   $('stage').style.background = `radial-gradient(circle at 50% 45%,${R.bg[0]},${R.bg[1]} 70%)`;
 }
 function tickIchor(dt){
+  for (let i = 0; i < flames.length; i++) { const f = flames[i]; f.scale.set(1 + Math.sin(t * 13 + i) * .12, 1 + Math.sin(t * 9 + i * 2) * .22, 1 + Math.cos(t * 11 + i) * .12); }
   ichorU.uT.value += dt;
   for (const b of bubbles) {
     b.t += dt;
@@ -750,7 +808,7 @@ const portals = [];
 const torusG = new THREE.TorusGeometry(1.2, .16, 8, 28), coreG = new THREE.CircleGeometry(1.05, 24), baseG = new THREE.CylinderGeometry(1.6, 1.9, .3, 8);
 function makePortal(x, z, name){
   const g = new THREE.Group();
-  const torus = new THREE.Mesh(torusG, new THREE.MeshBasicMaterial({color:0xa070ff})); torus.position.y = 1.4; g.add(torus);
+  const torus = new THREE.Mesh(torusG, new THREE.MeshBasicMaterial({color:0xc9a6ff})); torus.position.y = 1.4; g.add(torus);
   const core = new THREE.Mesh(coreG, new THREE.MeshBasicMaterial({color:0x3b1d73, transparent:true, opacity:.85, side:THREE.DoubleSide})); core.position.y = 1.4; g.add(core);
   const base = new THREE.Mesh(baseG, rockM); base.position.y = .15; g.add(base);
   g.position.set(x, 0, z); g.lookAt(0, 0, 0); scene.add(g);
@@ -760,11 +818,23 @@ function makePortal(x, z, name){
 S.placed.forEach(([x, z], i) => makePortal(x, z, `your portal #${i + 1}`));
 const openPortals = () => portals.filter(p => p.sealed <= 0);
 
+const Bx = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cy = (rt, rb, h, n = 6) => new THREE.CylinderGeometry(rt, rb, h, n), Cn = (r, h, n = 5) => new THREE.ConeGeometry(r, h, n), Ic = (r, d = 0) => new THREE.IcosahedronGeometry(r, d), Dd = r => new THREE.DodecahedronGeometry(r, 0);
 /* hero */
 const heroG = new THREE.Group();
 const goldM = new THREE.MeshLambertMaterial({color:0xffd36a, emissive:0x8a5a10});
-const body = new THREE.Mesh(new THREE.CylinderGeometry(.38, .48, 1.2, 8), goldM); body.position.y = .7; heroG.add(body);
-const head = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 10), goldM); head.position.y = 1.55; heroG.add(head);
+const steelM = new THREE.MeshLambertMaterial({color:0xc9ced8}), capeM = new THREE.MeshLambertMaterial({color:0x2b4cc0, side:THREE.DoubleSide}), plumeM = new THREE.MeshLambertMaterial({color:0xd8322a});
+const hp_ = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); heroG.add(m); return m; };
+hp_(Bx(.16, .5, .16), steelM, -.14, .25, 0); hp_(Bx(.16, .5, .16), steelM, .14, .25, 0);
+const body = hp_(new THREE.CylinderGeometry(.34, .3, .7, 8), goldM, 0, .85, 0);
+hp_(Bx(.5, .5, .06), capeM, 0, .82, .27);   // tabard
+const head = hp_(new THREE.CylinderGeometry(.22, .25, .34, 8), steelM, 0, 1.38, 0);
+hp_(Bx(.3, .05, .02), new THREE.MeshBasicMaterial({color:0x1a1424}), 0, 1.4, .24);   // visor slit
+hp_(Cn(.07, .36, 5), plumeM, 0, 1.68, -.04, -.35, 0, 0);
+hp_(new THREE.SphereGeometry(.16, 8, 6), steelM, -.42, 1.08, 0); hp_(new THREE.SphereGeometry(.16, 8, 6), steelM, .42, 1.08, 0);   // pauldrons
+const cape = hp_(Bx(.62, 1.05, .04), capeM, 0, .72, -.3, .18, 0, 0);
+const shieldH = hp_(new THREE.CylinderGeometry(.34, .34, .08, 10), capeM, -.52, .82, .16, 0, 0, Math.PI / 2);
+hp_(new THREE.CylinderGeometry(.1, .1, .1, 8), goldM, -.57, .82, .16, 0, 0, Math.PI / 2);
+const heroMark = new THREE.Mesh(new THREE.RingGeometry(.75, .95, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffd36a, transparent:true, opacity:.85, depthWrite:false})); heroMark.position.y = .05; heroG.add(heroMark);   // keeps him findable in a crowd
 const sword = new THREE.Mesh(new THREE.BoxGeometry(.1, .1, 1.4), new THREE.MeshBasicMaterial({color:0xfff4d0})); sword.position.set(.55, .9, .4); heroG.add(sword);
 const shieldM = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), new THREE.MeshBasicMaterial({color:0xffe08a, transparent:true, opacity:.28})); shieldM.position.y = .9; shieldM.visible = false; heroG.add(shieldM);
 const hLight = new THREE.PointLight(0xffc060, 1.6, 9); hLight.position.y = 2; heroG.add(hLight);
@@ -797,7 +867,7 @@ function banner(title, sub, cls = ''){
   const b = $('banner'); $('bT').textContent = title; $('bS').textContent = sub || '';
   b.className = 'banner ' + cls; void b.offsetWidth; b.classList.add('go'); clearTimeout(banT); banT = setTimeout(() => b.classList.remove('go'), 2300);
 }
-function flash(col){ const f = $('flash'); f.style.background = col; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+function flash(col){ if (!FX.flash) return; const f = $('flash'); f.style.background = col; f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
 const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 40, 20, 1, true), new THREE.MeshBasicMaterial({color:0xffd36a, transparent:true, opacity:0, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending}));
 pillar.position.y = 20; scene.add(pillar); let pillarT = 0;
 const shards = Array.from({length:14}, () => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(.25), new THREE.MeshBasicMaterial({color:0xb48cff})); m.visible = false; scene.add(m); return {m, vx:0, vy:0, vz:0}; });
@@ -819,18 +889,75 @@ const ghost = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.75, 36), new THREE.Me
 ghost.rotation.x = -Math.PI/2; ghost.position.y = .06; ghost.visible = false; scene.add(ghost);
 
 /* ---------- minion pools ---------- */
+/* low-poly models built from simple shapes; flat-shaded, coloured per vertex */
+function buildModel(parts){
+  const pos = [], nor = [], col = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  for (const [g0, hexc, p = [0, 0, 0], r = [0, 0, 0], sc = [1, 1, 1]] of parts) {
+    const g = g0.index ? g0.toNonIndexed() : g0.clone();
+    m.compose(new THREE.Vector3(...p), q.setFromEuler(e.set(...r)), new THREE.Vector3(...sc)); g.applyMatrix4(m); g.computeVertexNormals();
+    c.setHex(hexc); const P = g.attributes.position.array, Nn = g.attributes.normal.array;
+    for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(Nn[i]); }
+    for (let i = 0; i < P.length / 3; i++) col.push(c.r, c.g, c.b);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return out;
+}
+const MODELS = {
+  ghoul: [[Bx(.1, .3, .1), 0x5a3f8f, [-.1, .15, 0]], [Bx(.1, .3, .1), 0x5a3f8f, [.1, .15, 0]], [Bx(.36, .38, .26), 0x8f6ad8, [0, .48, .04], [.35, 0, 0]], [Dd(.15), 0xb9a3f0, [0, .76, .16]],
+          [Bx(.08, .42, .08), 0x7a58c4, [-.24, .44, .14], [.75, 0, 0]], [Bx(.08, .42, .08), 0x7a58c4, [.24, .44, .14], [.75, 0, 0]], [Bx(.045, .03, .02), 0xfff04a, [-.055, .79, .3]], [Bx(.045, .03, .02), 0xfff04a, [.055, .79, .3]]],
+  imp: [[Bx(.06, .16, .06), 0x8a1c16, [-.07, .08, 0]], [Bx(.06, .16, .06), 0x8a1c16, [.07, .08, 0]], [Ic(.17), 0xd8392e, [0, .28, 0], [0, 0, 0], [1, 1.1, 1]], [Ic(.15), 0xe04a3a, [0, .52, .05]],
+        [Cn(.04, .16, 4), 0xf2d3a0, [-.08, .67, .03], [0, 0, .45]], [Cn(.04, .16, 4), 0xf2d3a0, [.08, .67, .03], [0, 0, -.45]], [Bx(.04, .04, .32), 0x8a1c16, [0, .24, -.22], [-.5, 0, 0]],
+        [Bx(.04, .03, .02), 0xffff66, [-.05, .55, .19]], [Bx(.04, .03, .02), 0xffff66, [.05, .55, .19]]],
+  archer: [[Bx(.05, .4, .05), 0xcfc3a8, [-.07, .2, 0]], [Bx(.05, .4, .05), 0xcfc3a8, [.07, .2, 0]], [Bx(.18, .06, .1), 0xbfb397, [0, .42, 0]], [Bx(.05, .22, .05), 0xcfc3a8, [0, .55, 0]],
+           [Bx(.24, .16, .14), 0xe0d4ba, [0, .68, 0]], [Ic(.12), 0xe8dcc4, [0, .86, .01], [0, 0, 0], [1, 1.1, 1.05]], [Bx(.035, .03, .02), 0xff5a3a, [-.04, .87, .12]], [Bx(.035, .03, .02), 0xff5a3a, [.04, .87, .12]],
+           [new THREE.TorusGeometry(.28, .02, 4, 8, Math.PI), 0x6b4a2a, [.2, .66, .14], [0, Math.PI / 2, Math.PI / 2]]],
+  wraith: [[Cn(.28, .8, 7), 0x2f8aa8, [0, .2, 0], [Math.PI, 0, 0]], [Cn(.19, .32, 7), 0x56cfe8, [0, .72, 0]], [Bx(.06, .3, .06), 0x2f8aa8, [-.2, .44, .12], [1, 0, 0]], [Bx(.06, .3, .06), 0x2f8aa8, [.2, .44, .12], [1, 0, 0]],
+           [Bx(.05, .03, .02), 0xe9ffff, [-.05, .7, .15]], [Bx(.05, .03, .02), 0xe9ffff, [.05, .7, .15]]],
+  bloater: [[Bx(.1, .16, .1), 0x6f7a1c, [-.15, .08, 0]], [Bx(.1, .16, .1), 0x6f7a1c, [.15, .08, 0]], [Ic(.38, 1), 0xb8c43f, [0, .46, 0]], [Ic(.13), 0x9aa62f, [0, .88, .08]],
+            [Ic(.07), 0xe6f27a, [.22, .62, .22]], [Ic(.06), 0xe6f27a, [-.25, .4, .2]], [Ic(.07), 0xe6f27a, [.05, .7, -.28]], [Ic(.05), 0xe6f27a, [-.12, .25, .3]]],
+  brute: [[Bx(.16, .3, .16), 0x24683f, [-.14, .15, 0]], [Bx(.16, .3, .16), 0x24683f, [.14, .15, 0]], [Bx(.6, .45, .38), 0x3fa86a, [0, .55, 0], [.15, 0, 0]], [Bx(.2, .18, .2), 0x4cbc78, [0, .86, .12]],
+          [Bx(.14, .42, .14), 0x358f5a, [-.38, .5, .08]], [Bx(.14, .42, .14), 0x358f5a, [.38, .5, .08]], [Bx(.2, .2, .2), 0x24683f, [-.4, .25, .14]], [Bx(.2, .2, .2), 0x24683f, [.4, .25, .14]],
+          [Cn(.03, .1, 4), 0xf0ead6, [-.06, .82, .24], [-1.4, 0, 0]], [Cn(.03, .1, 4), 0xf0ead6, [.06, .82, .24], [-1.4, 0, 0]]],
+  hound: [[Bx(.26, .22, .6), 0xf27a2a, [0, .36, 0]], [Bx(.07, .25, .07), 0x9c3d10, [-.09, .13, .2]], [Bx(.07, .25, .07), 0x9c3d10, [.09, .13, .2]], [Bx(.07, .25, .07), 0x9c3d10, [-.09, .13, -.2]], [Bx(.07, .25, .07), 0x9c3d10, [.09, .13, -.2]],
+          [Bx(.2, .18, .24), 0xe06a20, [0, .47, .36]], [Bx(.12, .09, .16), 0x9c3d10, [0, .42, .52]], [Cn(.04, .12, 4), 0x9c3d10, [-.06, .6, .32]], [Cn(.04, .12, 4), 0x9c3d10, [.06, .6, .32]],
+          [Bx(.05, .05, .3), 0xf27a2a, [0, .45, -.38], [.6, 0, 0]], [Bx(.04, .03, .02), 0xffff66, [-.06, .5, .48]], [Bx(.04, .03, .02), 0xffff66, [.06, .5, .48]]],
+  gargoyle: [[Ic(.24), 0x9aa3b5, [0, .3, 0], [0, 0, 0], [1, 1.2, .9]], [Bx(.18, .16, .18), 0xa9b1c2, [0, .62, .08]], [Cn(.035, .16, 4), 0x5c6475, [-.07, .76, .06]], [Cn(.035, .16, 4), 0x5c6475, [.07, .76, .06]],
+             [Bx(.62, .04, .3), 0x5c6475, [-.4, .44, -.05], [0, 0, .35]], [Bx(.62, .04, .3), 0x5c6475, [.4, .44, -.05], [0, 0, -.35]], [Bx(.07, .16, .07), 0x5c6475, [-.1, .05, 0]], [Bx(.07, .16, .07), 0x5c6475, [.1, .05, 0]],
+             [Bx(.04, .03, .02), 0xff5a3a, [-.04, .64, .18]], [Bx(.04, .03, .02), 0xff5a3a, [.04, .64, .18]]],
+  lich: [[Cn(.3, .85, 7), 0x2b5a3a, [0, .42, 0]], [Cy(.31, .31, .05, 7), 0x6fe27d, [0, .06, 0]], [Ic(.13), 0xe8dcc4, [0, .94, 0]], [Cn(.17, .24, 7), 0x1f4129, [0, 1.04, -.02]],
+         [Bx(.04, 1.1, .04), 0x6b4a2a, [.27, .55, .12]], [Ic(.09), 0xb8ff9a, [.27, 1.14, .12]], [Bx(.035, .03, .02), 0xb8ff9a, [-.04, .95, .12]], [Bx(.035, .03, .02), 0xb8ff9a, [.04, .95, .12]]],
+};
+const uWaddle = {value:0};
+/* vertex colours with a channel at full brightness glow (eyes, orbs); ground minions waddle, flyers hover */
+function minionMat(T){
+  const m = new THREE.MeshLambertMaterial({vertexColors:true});
+  const spd = T.fly ? 3 : T.k === 'brute' || T.k === 'bloater' ? 6 : T.k === 'imp' || T.k === 'hound' ? 14 : 10, amp = T.fly ? 0 : T.k === 'brute' ? .08 : .13, bob = T.fly ? .16 : .05;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uT = uWaddle;
+    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float ph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 1.3; float w = sin(uT * ${spd.toFixed(1)} + ph);
+        transformed.x += w * ${amp.toFixed(2)} * transformed.y; transformed.y += abs(w) * ${bob.toFixed(2)};
+      #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += step(.99, max(vColor.r, max(vColor.g, vColor.b))) * vColor * 1.6;');
+  };
+  return m;
+}
 const GEO = {
   ghoul:new THREE.ConeGeometry(.28, .8, 5), imp:new THREE.TetrahedronGeometry(.36), archer:new THREE.BoxGeometry(.22, .9, .22),
   wraith:new THREE.OctahedronGeometry(.32), bloater:new THREE.IcosahedronGeometry(.42), brute:new THREE.DodecahedronGeometry(.42, 0),
   hound:new THREE.BoxGeometry(.55, .32, .3), gargoyle:new THREE.OctahedronGeometry(.42, 0), lich:new THREE.ConeGeometry(.3, 1.2, 6),
 };
 const pools = TYPES.map(T => {
-  const mesh = new THREE.InstancedMesh(GEO[T.k], new THREE.MeshLambertMaterial({color:T.col}), CAP);
+  const mesh = new THREE.InstancedMesh(MODELS[T.k] ? buildModel(MODELS[T.k]) : GEO[T.k], minionMat(T), CAP);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.count = 0; mesh.frustumCulled = false; scene.add(mesh);
   const f = () => new Float32Array(CAP);
   return {T, mesh, n:0, x:f(), z:f(), hp:f(), a:f(), r:f(), ph:f(), sz:f(), dm:f()};
 });
-const BODY_CAP = MOB ? 7000 : 18000;   // total bodies across every minion type
+const BODY_CAP = MOB ? 7000 : 18000;
+const SHC = BODY_CAP + 200, shadowMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(.36, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.32, depthWrite:false}), SHC);
+shadowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shadowMesh.frustumCulled = false; shadowMesh.count = 0; shadowMesh.renderOrder = 1; scene.add(shadowMesh);   // total bodies across every minion type
 let bodyCount = 0;
 function spawn(p, x, z, spread = 1.6){
   if (p.n >= CAP) return -1;
@@ -1113,7 +1240,7 @@ function heroRises(){
   if (!S.champ && nemPool.length && (nemForce || (S.gen >= 3 && Math.random() < .2))) { nemForce = false; NEM = nemPool[Math.floor(Math.random() * nemPool.length)]; S.nemId = NEM.id; S.hname = `${NEM.base}${/ (the|of|Who) /.test(NEM.base) ? ',' : ''} ${nemTitle(NEM)}`; }
   else if (!S.champ) S.hname = rollName();
   H = newHero(); spawnAt(); heroG.visible = true; resetLoadout(); H.hp = hero(S.heroLv).max;
-  heroG.scale.setScalar(S.champ ? 1.6 : 1); goldM.color.setHex(S.champ ? 0xff6a4a : 0xffd36a);
+  heroG.scale.setScalar(S.champ ? 1.6 : 1); goldM.color.setHex(S.champ ? 0xff6a4a : 0xffd36a); capeM.color.setHex(S.champ ? 0x8a1010 : NEM ? 0x4a1a6a : 0x2b4cc0);
   const learn = HSK.find(h => h.lv === S.heroLv), tr = trait();
   log(`${heroName(S.heroLv)} rises: level ${S.heroLv}${tr ? `, ${tr.n}` : ''}${learn ? `. Learns ${learn.n}` : ''}`);
   pillar.position.x = H.x; pillar.position.z = H.z; pillarT = 1.4; playFx(novaFx, H.x, H.z, 6, .7); addShake(.35); SND.rise();
@@ -1165,7 +1292,7 @@ function newRun(keepMeta){
   NEM = null; hordeMark = 1000; champEnraged = false; introT = 0; cowerT = 0; crown.visible = false; champRing.visible = false; $('hero').classList.remove('champ'); $('stage').classList.remove('lb'); $('vign').classList.remove('champ');
   lastStand = false; over = false; colT = 40; HW = {}; HPAS = {}; H = newHero(); spawnAt(); heroG.visible = true; hideWeapons(); crystal.visible = true; shards.forEach(sh => sh.m.visible = false); $('vign').classList.remove('on'); recomputeMods();
   $('log').innerHTML = ''; $('over').classList.remove('on'); setMode(null); buildTal(); buildUps(); buildKing();
-  heroG.scale.setScalar(1); goldM.color.setHex(0xffd36a); applyRealm();
+  heroG.scale.setScalar(1); goldM.color.setHex(0xffd36a); capeM.color.setHex(0x2b4cc0); applyRealm();
   log(`${heroName(1)} enters ${realmName()}.${S.tal.length ? ` ${S.tal.length} talents carry over.` : ''}`);
 }
 $('oBtn').addEventListener('click', () => newRun(true));
@@ -1542,6 +1669,20 @@ let glide = null;
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
 stage.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(1.9, Math.max(.45, zoom * (e.deltaY > 0 ? 1.1 : .9))); }, {passive:false});
 
+function applyFx(){
+  glowPref = FX.glow; shadowMesh.visible = FX.shadows; decor.visible = FX.decor; corpseMesh.visible = wispMesh.visible = FX.corpses;
+  if (!FX.shake) shake = 0; if (!FX.slow) slowT = 0;
+  try { localStorage.setItem('hordelord-fx', JSON.stringify(FX)); } catch(e) {}
+}
+function buildFx(){
+  $('fxM').innerHTML = FXK.map(([k, n]) => `<label>${n}<input type="checkbox" data-fx="${k}" ${FX[k] ? 'checked' : ''}></label>`).join('') + '<div class="fxr"><button data-all="1">All on</button><button data-all="0">All off</button></div>';
+}
+buildFx(); applyFx();
+$('fxB').addEventListener('click', e => { e.stopPropagation(); const m = $('fxM'); m.hidden = !m.hidden; $('fxB').setAttribute('aria-expanded', !m.hidden); });
+$('fxM').addEventListener('click', e => e.stopPropagation());
+$('fxM').addEventListener('change', e => { const k = e.target.dataset.fx; if (k) { FX[k] = e.target.checked; applyFx(); SND.click && SND.click(); } });
+$('fxM').addEventListener('click', e => { const v = e.target.dataset.all; if (v == null) return; FXK.forEach(([k]) => FX[k] = v === '1'); buildFx(); applyFx(); });
+document.addEventListener('click', () => { if (!$('fxM').hidden) { $('fxM').hidden = true; $('fxB').setAttribute('aria-expanded', 'false'); } });
 let armed = false;
 $('reset').addEventListener('click', () => {
   if (!armed) { armed = true; $('reset').textContent = 'Sure? Wipes talents too'; setTimeout(() => { armed = false; $('reset').textContent = 'Reset all'; }, 3000); return; }
@@ -1549,7 +1690,16 @@ $('reset').addEventListener('click', () => {
 });
 
 let baseZoom = 1;
-function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); baseZoom = cam.aspect < .8 ? 1.55 : cam.aspect < 1.1 ? 1.25 : 1.12; }
+let composer = null, bloomPass = null;
+if (THREE.EffectComposer && THREE.UnrealBloomPass) {
+  try {
+    const rt = renderer.capabilities.isWebGL2 && !MOB && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(16, 16, {format:THREE.RGBAFormat}) : undefined;
+    composer = new THREE.EffectComposer(renderer, rt); composer.addPass(new THREE.RenderPass(scene, cam));
+    bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), .6, .45, .72); composer.addPass(bloomPass);
+  } catch(e) { composer = null; }
+}
+const glowOn = () => composer && glowPref;
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); } cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); baseZoom = cam.aspect < .8 ? 1.55 : cam.aspect < 1.1 ? 1.25 : 1.12; }
 const ro = new ResizeObserver(resize); ro.observe(stage); resize();
 function dur(sec){ const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m`; }
 function offline(sec){
@@ -1581,7 +1731,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 function step(real, final){
-  slowT = Math.max(0, slowT - real);
+  slowT = FX.slow ? Math.max(0, slowT - real) : 0;
   const ts = devSpeed > 2 ? 1 : slowT > .5 ? .18 : slowT > 0 ? .18 + (1 - slowT / .5) * .82 : 1;   // no slow-motion when fast-forwarding
   const dt = over ? 0 : real * ts * devSpeed; t += dt;   // real is this sub-step's share of the frame
   if (autoplay && dt > 0 && (autoT += dt) >= 1) { autoT = 0; autoplayTick(); }
@@ -1603,7 +1753,7 @@ function step(real, final){
       if (p.sealed <= 0) log(`The seal on ${p.name} fades`);
       continue;
     }
-    p.core.material.opacity = .85; p.torus.material.color.setHex(0xa070ff);
+    p.core.material.opacity = .85; p.torus.material.color.setHex(0xc9a6ff);
     p.core.material.color.setHex(p.frenzy > 0 ? 0xff5a2a : 0x3b1d73);
     p.acc += rate() * (p.frenzy > 0 ? 5 : 1) * dt;
     while (p.acc >= 1) { p.acc--; if (spawn(pickType(), p.x * .92, p.z * .92) < 0) { p.acc = 0; break; } }
@@ -1622,6 +1772,7 @@ function step(real, final){
   // minions
   if (dt > 0 && (!MOB || (sepFrame++ & 1) === 0)) separate();
   let fx = 0, fz = 0, wsum = 0, near = 0, touch = 0, dmg = 0;
+  let shN = 0; const sa = shadowMesh.instanceMatrix.array;
   for (const p of pools) {
     const T = p.T, spdBase = T.spd * sm * dt * ((T.k === 'ghoul' || T.k === 'imp') && tal('swarm1') ? 1.2 : 1), a = p.mesh.instanceMatrix.array;
     const range = T.range ? T.range + (tal('bone3') ? 2 : 0) : 0, crBase = range || (1.7 + T.ring), fly = !!T.fly;
@@ -1642,14 +1793,19 @@ function step(real, final){
         }
         if (h2 < 49) { const inv = 1 / (h2 + .4); fx -= hx * inv; fz -= hz * inv; wsum += inv; near++; }
       }
-      const o = i * 16, bob = Math.abs(Math.sin(t * (fly ? 4 : 9) + p.ph[i])) * (fly ? .4 : .18);
-      a[o] = s; a[o+1] = 0; a[o+2] = 0; a[o+3] = 0;
+      let fx0 = dx, fz0 = dz, fl0 = d;   // face the way they walk, or the hero once they arrive
+      if (fl0 < .05 && H.alive) { fx0 = H.x - x; fz0 = H.z - z; fl0 = Math.hypot(fx0, fz0); }
+      const cs = fl0 > 1e-4 ? fz0 / fl0 : 1, sn = fl0 > 1e-4 ? fx0 / fl0 : 0;
+      const o = i * 16;
+      a[o] = cs * s; a[o+1] = 0; a[o+2] = -sn * s; a[o+3] = 0;
       a[o+4] = 0; a[o+5] = s; a[o+6] = 0; a[o+7] = 0;
-      a[o+8] = 0; a[o+9] = 0; a[o+10] = s; a[o+11] = 0;
-      a[o+12] = x; a[o+13] = T.y * s + bob; a[o+14] = z; a[o+15] = 1;
+      a[o+8] = sn * s; a[o+9] = 0; a[o+10] = cs * s; a[o+11] = 0;
+      a[o+12] = x; a[o+13] = T.y * s; a[o+14] = z; a[o+15] = 1;
+      if (shN < SHC) { const so = shN++ * 16, ss = s * (fly ? .7 : 1.05); sa[so] = ss; sa[so+5] = 1; sa[so+10] = ss; sa[so+12] = x; sa[so+13] = .03; sa[so+14] = z; sa[so+15] = 1; }
     }
     p.mesh.count = p.n; p.mesh.instanceMatrix.needsUpdate = true;
   }
+  shadowMesh.count = shN; shadowMesh.instanceMatrix.needsUpdate = true; uWaddle.value = FX.waddle ? t : 0;
 
   // hero
   let status = '';
@@ -1727,6 +1883,7 @@ function step(real, final){
     heroG.position.set(H.x, 0, H.z);
     if (Math.abs(H.vx) + Math.abs(H.vz) > .05) heroG.rotation.y = Math.atan2(H.vx, H.vz);
     sword.rotation.y = H.swingT > st.swing - .2 ? t * 30 : 0;
+    cape.rotation.x = .18 + Math.min(.6, Math.hypot(H.vx, H.vz) * .1) + Math.sin(t * 7) * .05;
     if (H.hp > 0) flushXp();
     if (H.hp <= 0) heroDies();
   } else if (!over && (H.respawn -= dt) <= 0) heroRises();
@@ -1774,10 +1931,10 @@ function step(real, final){
   const tx = camMode === 'free' ? camFX : lastStand ? H.x * .3 : H.x * .85, tz = camMode === 'free' ? camFZ : lastStand ? H.z * .3 : H.z * .85, kk = Math.min(1, real * (slowT > 0 ? 5 : camMode === 'free' ? 10 : 2.5));
   camX += ((slowT > 0 ? H.x : tx) - camX) * kk; camZ += ((slowT > 0 ? H.z : tz) - camZ) * kk;
   zoomFx += ((slowT > 0 ? .55 : 1) - zoomFx) * Math.min(1, real * 4);
-  const Z = zoom * baseZoom * zoomFx, sx = (Math.random() - .5) * shake, sz = (Math.random() - .5) * shake;
+  const Z = zoom * baseZoom * zoomFx, shk = FX.shake ? shake : 0, sx = (Math.random() - .5) * shk, sz = (Math.random() - .5) * shk;
   shake *= Math.exp(-6 * real);
   cam.position.set(camX + sx, 30 * Z, camZ + 20 * Z + sz); cam.lookAt(camX + sx * .6, 0, camZ - 1 + sz * .6);
-  if (final) { renderer.render(scene, cam); placeBark(); }
+  if (final) { if (glowOn()) composer.render(); else renderer.render(scene, cam); placeBark(); }
 
   if ((stewT += real) >= 1) { stewT = 0; if (cu('steward') && S.steward && !over) stewardBuy(); }
   if ((secT += real) >= 1) { sps = sps * .5 + earnedSec / secT * .5; dps = dps * .5 + dmgSec / secT * .5; earnedSec = 0; dmgSec = 0; secT = 0; }
@@ -1850,7 +2007,7 @@ recomputeMods(); applyStartTalents(); applyRealm(); setCam('follow');
 resetLoadout(); H.hp = hero(S.heroLv).max;
 if (S.lastSeen) setTimeout(() => offline((Date.now() - S.lastSeen) / 1000), 600);
 if (migrated) setTimeout(() => log(`The Dark Lord tree was rebuilt: ${migrated} Dread refunded`), 800);
-if (S.champ) { heroG.scale.setScalar(1.6); goldM.color.setHex(0xff6a4a); }
+if (S.champ) { heroG.scale.setScalar(1.6); goldM.color.setHex(0xff6a4a); capeM.color.setHex(0x8a1010); }
 log(`${heroName(S.heroLv)} enters ${realmName()}. Level ${S.heroLv}.`);
 requestAnimationFrame(frame);
 }

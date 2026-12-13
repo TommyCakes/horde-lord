@@ -25,6 +25,8 @@ A 3D top-down "anti-survivors" incremental game. You're the villain on a warded 
 - Dev controls (Dev button or ` key): souls, Dread, game speed, hero level/XP, seal portals, spawn minions, god throne
 - An arena island ringed by glowing dark blue ichor and jutting rock spires
 - Screen shake, slow-motion kills, corpse piles, soul wisps and synthesised sound
+- Low-poly minion and hero models built in code, with waddle, facing, shadows, bloom glow, a flagstone floor and arena props (pillars, braziers, banners, bones)
+- Effects menu in the panel footer to switch off glow, shadows, shake, slow motion, flashes, corpses, props or waddle (saved per browser)
 - Works on mobile: tap to place, pinch to zoom, slide-up upgrade sheet
 
 ## Controls
